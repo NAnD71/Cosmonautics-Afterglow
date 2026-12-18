@@ -6,7 +6,8 @@
 !/gradle/
 !/gradlew
 !/gradlew.bat
-!/*.gradle
+!/build.gradle
+!/settings.gradle
 !/gradle.properties
 !/src/
 !/example/
@@ -25,6 +26,7 @@
 !/tools/preview*.py
 !/tools/offline.*
 !/tools/package.py
+!/tools/orbit_kit.py
 !/tools/combat/
 !/tools/gl/
 !/tools/plot-tests/

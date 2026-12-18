@@ -53,6 +53,7 @@ def scene(name,shape,primary,moon,angle,view=None,sun=None,stream=None):
         if p is None: continue
         info=json.loads((ASSETS/f'afterglow_sky/{key}.json').read_text())
         use(info["texture"].split(':')[1])
+        program["Relief"].value=["atlas","ocean","volcanic","forest"].index(info.get("relief","atlas"))
         q=np.array([0,np.sin(angle*.5),0,np.cos(angle*.5)])
         program['Spin'].value=q
         rot=np.array([[np.cos(angle),0,np.sin(angle)],[0,1,0],[-np.sin(angle),0,np.cos(angle)]])

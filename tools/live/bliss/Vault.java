@@ -27,7 +27,7 @@ import org.lwjgl.opengl.GL30;
 /** Composite the original Afterglow ray shader into unoccupied pixels of the real world target. */
 @EventBusSubscriber(modid="afterglow_bliss",value=Dist.CLIENT)
 public final class Vault {
-    private record Skin(ResourceLocation texture,Vector3f halo,Vector4f ring,Vector3f color){}
+    private record Skin(ResourceLocation texture,Vector3f halo,Vector4f ring,Vector3f color,int relief){}
     private record Disc(CubePlanet body,Vector3D eye,Skin skin){}
     private static final ResourceLocation SKY=ResourceLocation.parse("afterglow:textures/sky/rift.png");
     private static final Matrix4f inverse=new Matrix4f();
@@ -35,11 +35,12 @@ public final class Vault {
     private static ShaderInstance program;
     private static Map<String,Skin> skins;
     private static float partial,visibility;
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> viewedDimension;
     private static boolean surface;
     private static final Skin EARTH=new Skin(ResourceLocation.parse("afterglow:textures/planet/verdigris.png"),
-            new Vector3f(.18f,.73f,1),new Vector4f(0,0,0,0),new Vector3f(1));
+            new Vector3f(.18f,.73f,1),new Vector4f(0,0,0,0),new Vector3f(1),0);
     // Stars are luminous and do not require a planet atlas or a separate light source.
-    private static final Skin STAR=new Skin(SKY,new Vector3f(),new Vector4f(),new Vector3f(1));
+    private static final Skin STAR=new Skin(SKY,new Vector3f(),new Vector4f(),new Vector3f(1),0);
     private static boolean valid,reported,failed;
     @SubscribeEvent
     public static void shaders(RegisterShadersEvent e){
@@ -73,7 +74,7 @@ public final class Vault {
                     dust=color(GsonHelper.getAsString(r,"color"));
                 }
                 String name=id.getPath().substring("afterglow_sky/".length(),id.getPath().length()-5);
-                out.put(name,new Skin(tex,color(GsonHelper.getAsString(json,"atmosphere")),belt,dust));
+                out.put(name,new Skin(tex,color(GsonHelper.getAsString(json,"atmosphere")),belt,dust,dev.afterglow.client.OrbitStyle.read(json)));
             }catch(Exception ex){LogUtils.getLogger().warn("AFSKY skipping sky profile {}",id,ex);}
         });
         return out;
@@ -84,9 +85,12 @@ public final class Vault {
         valid=false;
         var world=Minecraft.getInstance().level;
         if(world==null)return;
-        surface=world.dimension()==net.minecraft.world.level.Level.OVERWORLD;
-        if(!surface && !BlissBridge.deepPass())return;
-        float u=surface?(float)Math.clamp((e.getCamera().getPosition().y-4200.)/8000.,0.,1.):1f;
+        viewedDimension=world.dimension();
+        surface=viewedDimension!=dev.devce.rocketnautics.content.RocketDimensions.DEEP_SPACE;
+        // Keep the original Overworld ascent. Match PlanetPass.localHorizon on alien worlds.
+        boolean earth=viewedDimension==net.minecraft.world.level.Level.OVERWORLD;
+        double height=e.getCamera().getPosition().y;
+        float u=surface?(float)Math.clamp(earth?(height-4200.)/8000.:(height-1400.)/3800.,0.,1.):1f;
         if(u==0)return;
         visibility=u*u*(3-2*u);
         partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -104,18 +108,22 @@ public final class Vault {
             if(skins==null)skins=profiles();
             var world=Minecraft.getInstance().level;
             var earth=universe.getPlanetByDimension(net.minecraft.world.level.Level.OVERWORLD);
-            if(world==null || earth==null)return;
+            if(world==null || earth==null || world.dimension()!=viewedDimension)return;
             AbsoluteDate date;
             Vector3D point;
             dev.devce.rocketnautics.shaded.orekit.frames.Frame frame;
             if(surface){
+                var home=universe.getPlanetByDimension(world.dimension());
+                if(home==null || home.linkedDimension()==null)return;
+                if(home.id()!=earth.id() && (!home.linkedDimension().renderUniverseInDimension()
+                        || !skins.containsKey(home.frame().getName())))return;
                 date=DeepSpaceHandler.getPredictedUniverseDate(partial);
                 if(date==null)date=DeepSpaceHelper.EPOCH.shiftedBy((world.getDayTime()+partial)*.05);
                 var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
                 var local=DeepSpaceHelper.localPositionToGlobalPositionAndRotation(
-                    new org.joml.Vector3d(eye.x,eye.y,eye.z),null,world,earth,date);
+                    new org.joml.Vector3d(eye.x,eye.y,eye.z),null,world,home,date);
                 point=local.first().getPosition();
-                frame=earth.orekitFrame();
+                frame=home.orekitFrame();
                 var rotation=DeepSpaceHelper.adapt(local.second());
                 inverse.mulLocal(new Matrix4f().rotation(new org.joml.Quaternionf(rotation)));
             }else{
@@ -213,6 +221,7 @@ public final class Vault {
         program.safeGetUniform("Belt").set(d.skin.ring);
         program.safeGetUniform("BeltColor").set(d.skin.color);
         program.safeGetUniform("Halo").set(d.skin.halo);
+        program.safeGetUniform("Relief").set(d.skin.relief);
         program.safeGetUniform("Surface").set(1f);
         draw(d.skin==EARTH?3:1,d.skin.texture);
     }

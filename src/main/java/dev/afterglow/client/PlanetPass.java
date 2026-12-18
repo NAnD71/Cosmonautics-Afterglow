@@ -48,6 +48,7 @@ public final class PlanetPass {
             shader.safeGetUniform("Belt").set(profile.ring());
             shader.safeGetUniform("BeltColor").set(profile.color());
             shader.safeGetUniform("Halo").set(profile.halo());
+            shader.safeGetUniform("Relief").set(profile.relief());
         } catch (LinkageError | RuntimeException ex) {
             if (!warned) LogUtils.getLogger().warn("Afterglow switched to the native planet renderer", ex);
             warned = true;

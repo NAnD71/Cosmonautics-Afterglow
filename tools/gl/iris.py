@@ -19,7 +19,7 @@ for pattern,out in [('*iris-neoforge-1.8.14*.jar','iris.jar'),('*sodium-neoforge
                 child=work/Path(name).name
                 child.write_bytes(bundle.read(name))
                 files.append(str(child))
-jar=root/'build/libs/afterglow-1.21.1-0.1.0.jar'
+jar=root/'build/libs/afterglow-1.21.1-0.1.1.jar'
 files += [str(jar),str(work)]
 (work/'class.args').write_text('-cp "'+os.pathsep.join(files).replace(chr(92),'/')+'"\n')
 def run(*cmd):

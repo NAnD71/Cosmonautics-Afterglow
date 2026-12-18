@@ -58,7 +58,7 @@ class ShaderCheck {
                 if (GL20.glGetUniformLocation(shader.getId(),"Sampler0")<0) throw new AssertionError("Missing Sampler0");
                 if (GL20.glGetAttribLocation(shader.getId(),"Position")!=0) throw new AssertionError("Position must use vertex location 0");
                 var uniforms=List.of("ModelViewMat","ProjMat","View","Mode","Alpha","Origin","Sun","Spin",
-                        "Halo","Belt","BeltColor","Box","Surface");
+                        "Halo","Belt","BeltColor","Box","Surface","Relief");
                 for (var uniform: uniforms) {
                     if (shader.getUniform(uniform)==null || GL20.glGetUniformLocation(shader.getId(),uniform)<0)
                         throw new AssertionError("Missing "+uniform);

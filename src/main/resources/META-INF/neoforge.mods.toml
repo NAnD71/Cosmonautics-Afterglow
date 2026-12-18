@@ -4,7 +4,7 @@ license = "GPL-3.0-only"
 
 [[mods]]
 modId = "afterglow"
-version = "0.1.0"
+version = "0.1.1"
 displayName = "Cosmonautics: Afterglow"
 description = '''Data-driven planetary exploration, structures, encounters and rewards for Minecraft.'''
 

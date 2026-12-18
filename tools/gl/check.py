@@ -23,7 +23,7 @@ for name in ['lwjgl','lwjgl-opengl','lwjgl-glfw','lwjgl-stb','lwjgl-jemalloc','l
         for entry in archive.namelist():
             if entry.startswith('windows/x64/') and entry.endswith('.dll'):
                 (native/Path(entry).name).write_bytes(archive.read(entry))
-jar=root/'build/libs/afterglow-1.21.1-0.1.0.jar'
+jar=root/'build/libs/afterglow-1.21.1-0.1.1.jar'
 def run(tool,flags):
     args=work/(tool+'.args')
     args.write_text(''.join('"'+str(p).replace(chr(92),'/')+'"\n' for p in flags),encoding='utf8')

@@ -51,7 +51,7 @@ public final class HullPass {
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.level==null)return;
         var world=mc.level;
-        if(world.dimension()==Level.OVERWORLD ? mc.player.getY()<650 :
+        if(BlissBridge.surface(world.dimension().location()) ? mc.player.getY()<650 :
                 !world.dimension().location().toString().equals("rocketnautics:deep_space"))return;
         var container=SubLevelContainer.getContainer(world);
         if(container==null)return;

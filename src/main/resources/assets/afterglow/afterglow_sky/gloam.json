@@ -1,1 +1,5 @@
-{"texture":"afterglow:textures/planet/gloam.png","atmosphere":"#B399FF"}
+{
+  "texture": "afterglow:textures/planet/gloam.png",
+  "atmosphere": "#B399FF",
+  "relief": "forest"
+}

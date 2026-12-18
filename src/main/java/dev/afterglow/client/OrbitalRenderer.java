@@ -24,7 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 @EventBusSubscriber(modid="afterglow", value=Dist.CLIENT)
 public final class OrbitalRenderer {
-    record Appearance(ResourceLocation texture, Vector3f halo, Vector4f ring, Vector3f color) {}
+    record Appearance(ResourceLocation texture, Vector3f halo, Vector4f ring, Vector3f color, int relief) {}
     private static final ResourceLocation SKY = ResourceLocation.parse("afterglow:textures/sky/rift.png");
     private static final Matrix4f IDENTITY = new Matrix4f();
     static Map<String, Appearance> bodies = Map.of();
@@ -72,7 +72,7 @@ public final class OrbitalRenderer {
                     color=rgb(r,"color");
                 }
                 String name = id.getPath().substring("afterglow_sky/".length(),id.getPath().length()-5);
-                out.put(name,new Appearance(tex,rgb(json,"atmosphere"),ring,color));
+                out.put(name,new Appearance(tex,rgb(json,"atmosphere"),ring,color,OrbitStyle.read(json)));
             } catch (Exception invalid) {
                 LogUtils.getLogger().warn("Invalid sky profile {}", id, invalid);
             }

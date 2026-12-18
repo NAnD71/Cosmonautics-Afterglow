@@ -94,3 +94,24 @@ python tools/plot-tests/verify_plot.py --jdk "本机的 JDK 21 目录"
 区块测试用 Minecraft 的 `SavedTick.loadTickList` 和 NeoForge 的 `LevelChunkAuxiliaryLightManager` 读取调整后的 NBT，覆盖正负偏移、仅 Y 轴变化、零偏移、相邻无光区块、附件原样保留和往返还原。此项测试可独立运行，不会启动游戏或修改存档。
 
 NeoForge 世界生成检查在种子 `656` 的 X、Z 各 −192 到 192、步长 48 格的网格内，每颗天体取 81 个实心地表样本。铜锈庭为 Y=71 至 221，朱砂为 Y=54 至 153。样本范围只代表这片区域。
+
+## 给星球设置近轨地貌
+
+在资源包 `assets/afterglow/afterglow_sky/<星体名称>.json` 中，可用 `relief` 指定近轨细节。文件名对应天体在 `universe_planets` 里的 `name`。客户端重载资源后生效。服务端的维度、地形和轨道仍由数据包控制。
+
+```json
+{
+  "texture": "afterglow:textures/planet/verdigris.png",
+  "atmosphere": "#69DBFF",
+  "relief": "ocean"
+}
+```
+
+| relief | 近距离呈现 |
+| --- | --- |
+| `ocean` | 铜锈色岩岸、浅海、深水反光与白云 |
+| `volcanic` | 暗红色山脊与金橙色尘霾 |
+| `forest` | 深绿植被与淡紫色云雾 |
+| `atlas`、未填写或未知字符串 | 沿用星球贴图，不叠加程序化地貌 |
+
+建议使用横纵比 2 比 1 的经纬贴图，在 PNG 的同名 `.png.mcmeta` 中使用 `{"texture":{"blur":true,"clamp":false}}`。地貌细节随星球自转并在远景淡出。远处使用原始贴图，近处计算地貌及云影。两者均不会更改游戏内的方块。

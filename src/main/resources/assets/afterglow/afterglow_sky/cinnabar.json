@@ -1,4 +1,5 @@
 {
   "texture": "afterglow:textures/planet/cinnabar.png",
-  "atmosphere": "#FF8951"
+  "atmosphere": "#FF8951",
+  "relief": "volcanic"
 }

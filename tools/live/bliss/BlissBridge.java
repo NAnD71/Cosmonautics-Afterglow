@@ -25,8 +25,10 @@ public final class BlissBridge {
     public static boolean supported(String pack){return verified.contains(pack);}
     private static final net.minecraft.resources.ResourceLocation VERDIGRIS =
             net.minecraft.resources.ResourceLocation.parse("afterglow:verdigris");
+    private static final net.minecraft.resources.ResourceLocation CINNABAR =
+            net.minecraft.resources.ResourceLocation.parse("afterglow:cinnabar");
     public static boolean surface(net.minecraft.resources.ResourceLocation id) {
-        return net.minecraft.world.level.Level.OVERWORLD.location().equals(id) || VERDIGRIS.equals(id);
+        return net.minecraft.world.level.Level.OVERWORLD.location().equals(id) || VERDIGRIS.equals(id) || CINNABAR.equals(id);
     }
     private static boolean wasVacuum;
     public static boolean deepPass(){
@@ -41,9 +43,11 @@ public final class BlissBridge {
                 PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())?"Bliss":net.irisshaders.iris.Iris.getCurrentPackName(),here);
         wasVacuum=here;
         if(here)return 0;
-        if(world==null || world.dimension()!=net.minecraft.world.level.Level.OVERWORLD || mc.player==null)return 1;
+        if(world==null || !surface(world.dimension().location()) || mc.player==null)return 1;
         // Both sides of the stock 20k launch / 19k reentry have the same cloud-free horizon.
-        float t=(float)Math.clamp((mc.player.getY()-8000.0)/10000.0,0.0,1.0);
+        boolean earth=world.dimension()==net.minecraft.world.level.Level.OVERWORLD;
+        double height=mc.gameRenderer.getMainCamera().getPosition().y;
+        float t=(float)Math.clamp(earth?(height-8000.)/10000.:(height-1400.)/3800.,0.,1.);
         return 1-t*t*(3-2*t);
     }
     public static boolean active(){

@@ -3,14 +3,14 @@ loaderVersion="[4,)"
 license="GPL-3.0-only"
 [[mods]]
 modId="afterglow_bliss"
-version="0.2.11"
+version="0.2.12"
 displayName="Afterglow | Bliss Pipeline Experiment"
 [[mixins]]
 config="afterglow_bliss.mixins.json"
 [[dependencies.afterglow_bliss]]
 modId="afterglow"
 type="required"
-versionRange="[0.1.0]"
+versionRange="[0.1.1]"
 ordering="NONE"
 side="CLIENT"
 [[dependencies.afterglow_bliss]]
