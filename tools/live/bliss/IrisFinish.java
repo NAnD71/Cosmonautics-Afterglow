@@ -10,6 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class IrisFinish {
     @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final
     private net.irisshaders.iris.targets.RenderTargets renderTargets;
+    @Inject(method="beginLevelRendering()V",at=@At("HEAD"))
+    private void afterglow$resetTerrain(CallbackInfo ci){dev.afterglowbliss.VoxyDepth.reset();}
     @Inject(method="finalizeLevelRendering()V",at=@At("RETURN"))
     private void afterglow$celestial(CallbackInfo ci){Vault.render(renderTargets);}
 }

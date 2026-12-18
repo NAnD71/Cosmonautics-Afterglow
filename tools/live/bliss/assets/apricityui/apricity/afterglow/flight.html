@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="aui-viewport" content="mode=browser">
+</head>
+<body>
+<div id="flight" class="flight off">
+    <div class="line top">
+        <div class="mode"><span class="signal"></span><span id="mode">轨道导航</span></div>
+        <span id="world">主世界</span>
+    </div>
+    <div class="line coordinates">
+        <div class="axis"><span class="letter">X</span><span id="x">0</span></div>
+        <div class="axis"><span class="letter">Z</span><span id="z">0</span></div>
+    </div>
+    <div id="lock" class="lock off">
+        <div class="line">
+            <span id="bearing">信标</span>
+            <span id="target"></span>
+        </div>
+        <div id="delta"></div>
+    </div>
+</div>
+</body>
+<style>
+    html,body { margin:0; width:100%; height:100%; pointer-events:none; }
+    body { font-family:default; color:#f3faff; font-size:24px; }
+    .flight {
+        position:fixed; left:37px; top:37px; width:492px;
+        background-color:rgba(7,18,30,0.87);
+        border-left:5px solid #70e5e6; border-radius:8px;
+        padding:20px 27px 20px 27px; pointer-events:none;
+    }
+    .line { display:flex; flex-direction:row; justify-content:space-between; align-items:center; }
+    .top { color:#abc1d1; font-size:24px; }
+    .mode { display:flex; align-items:center; gap:13px; color:#88f4ef; }
+    .signal { display:block; background-color:#71eee8; width:12px; height:12px; border-radius:7px; }
+    .coordinates { padding-top:13px; font-size:36px; }
+    .axis { width:242px; display:flex; align-items:center; gap:15px; }
+    .letter { color:#8caabf; font-size:24px; }
+    .lock { border-top:1px solid #415469; margin-top:17px; padding-top:17px; color:#c7f5f7; }
+    #bearing { color:#7ae1ed; }
+    #delta { color:#ffd390; font-size:24px; padding-top:10px; }
+    .off { display:none; }
+</style>
+</html>

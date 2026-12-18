@@ -1,5 +1,20 @@
 # 兼容与实测范围 · 余晖星海 0.1.2
 
+## 0.2.16 · Voxy、Bliss Unstable 与 AUI
+
+本次使用 NeoForge 21.1.268，客户端使用 Sodium 0.8.13、Iris 1.8.14-beta.1、Voxy 0.6.0 和 Forgified Fabric API。专用服与驾驶端都安装 Voxy Server Side 0.3.8。使用 [Bliss Unstable e6deca3ace](https://github.com/X0nk/Bliss-Shader/tree/e6deca3ace8566507e2f3ae7a3367f2c2858d8fd) 原包，文件名 `Bliss-Unstable-e6deca3ace.zip`，SHA-256 为 `f261841fa9fc62abcba1e7941ff2f8eb3aed07d8bafef39851c347ed3deaf9c3`。启动参数为 `-Dafterglow.shaders=reuse`。可选的 [AUI 1.3.2](https://modrinth.com/mod/UfPdUeGy/version/zvKYAERu) 仅安装在客户端。导航命令见 [PLANETS.md](PLANETS.md)。
+
+- 仅在匹配的主世界组合中让 Bliss 负责月面，取消额外的月亮绘制。固定 Y 265、朝向 90°、俯角 29° 的山坡复拍未出现旧的亮圆。未覆盖全部月相或其他光影包。
+- 主世界使用 Voxy 深度与 VSS 协商半径渐变。测试范围 40 区块，关闭预测，使用提前生成的真实地形。在范围外以程序材质补全，至约 Y 3400 完全切到行星绘制。外星球的近轨新材质也使用距离和像素覆盖控制，不保证其维度启用了同等 VSS 范围。
+- 深空不创建 Voxy 的地形渲染器，不自动导入空区块。靠近主世界的深空区域复用已有轨道渲染，跳过被覆盖的原模组云图和星体绘制。离开该区域或不满足前提时恢复原路径。保留服务器的物理、过渡判定和船上物品数据。
+- 测试使用同机独立服，两名客户端经回环地址连接。脚本在地表平台登船，以 W 输入驱动 Sable 刚体并加速，跨维由原模组触发。观察端留在地面。记录的是客户端帧间隔，其中包含抓帧开销。未对公网延迟、返程或生存模式发动机性能作结论。
+
+### 实测记录
+
+在 1280 × 720 窗口录制主世界 Y 77 至深空的飞行。开启 AUI 的一轮中，登船时 VSS 已接收 3191 列，未丢弃。起飞阶段 99% 帧间隔不超过 27.6 毫秒，最长 45.8 毫秒。跨维附近最长帧 78.4 毫秒，前后座椅 UUID、视角、伪装方块和箱内物品均通过检查。关掉 AUI 的前一轮跨维附近最长帧 80.3 毫秒。首次接入时该值为 694 毫秒。三轮的缓存、内存预算和爬升速度不完全相同。仍能看到短暂停顿和跨维时船体亮度变化，日志有 Sable 移除未知子空间的报错。
+
+录像采用第一版小字号。随后加大 AUI 字号，并将深空跳过 Voxy 的判断限制到创建地形渲染器的调用，以便深空登录时 Iris 仍能编译共享的 Voxy 管线。最终版用同一账号的深空下线存档做了独立登录测试。服务器立即把观察视角移到主世界 Y 265，此前出现过曝。修复后日志显示 Voxy Iris 管线已建立，接收到 40 区块的远景，长坐标显示、换目标和清除信标正常。未在最后这两项调整后重飞整段。
+
 ## 0.1.2 与 Bliss 补丁 0.2.15
 
 [安装与启动参数](#在深空保留-bliss) · [各星球的默认配置](PLANETS.md#行星云海)
@@ -57,8 +72,8 @@
 ### 在深空保留 Bliss
 
 1. 在客户端与服务端同步更新主模组至 0.1.2。更新光影补丁时先移除旧版，只保留一个 `afterglow-bliss-experiment` JAR。
-2. 客户端安装 Iris `1.8.14-beta.1+mc1.21.1`、Sodium `0.8.13`、Copycats+ `3.0.9` 和 `optional/client/afterglow-bliss-experiment-0.2.15.jar`。船内灯光使用同目录的 `sable-ship-lights-1.21.1-1.0.2.jar`，已安装相同版本时只保留一份。两款补丁均只装客户端。
-3. 启用原版压缩包 `Bliss_v2.1.2_(Chocapic13_Shaders_edit).zip`，在启动器的 JVM 参数加 `-Dafterglow.shaders=reuse`，重启游戏。请勿解压或改名。光影包和第三方模组需自行准备。
+2. 客户端安装 Iris `1.8.14-beta.1+mc1.21.1`、Sodium `0.8.13`、Copycats+ `3.0.9` 和 `optional/client/afterglow-bliss-experiment-0.2.16.jar`。船内灯光使用同目录的 `sable-ship-lights-1.21.1-1.0.2.jar`，已安装相同版本时只保留一份。两款补丁均只装客户端。
+3. Voxy 组合启用 `Bliss-Unstable-e6deca3ace.zip`。不使用 Voxy 时也可选 `Bliss_v2.1.2_(Chocapic13_Shaders_edit).zip`，在启动器的 JVM 参数加 `-Dafterglow.shaders=reuse`，重启游戏。请勿解压或改名。光影包和第三方模组需自行准备。
 4. 兼容补丁校验包名及 SHA-256，匹配名单见 [BlissBridge.java](tools/live/bliss/BlissBridge.java)。未匹配时不会强制接管 Iris，建议移除该参数和兼容补丁，恢复默认分离模式。原版天空或不使用光影时无需安装补丁。
 
 ### 0.1.1 首次发布时的检查

@@ -4,9 +4,13 @@
 
 **飞行方式**　Cosmonautics 在地表维度和深空之间转移已装配的 Sable 船体与乘员。Afterglow 提前加载预计落点附近的区块，并补充船体数据迁移。跨维时仍可能短暂停顿，首次试飞请用新存档。
 
-[下载 0.1.2 多人测试包及 Bliss 补丁 0.2.15](https://github.com/yiyuyi11/Cosmonautics-Afterglow/releases/tag/v0.1.2) · [光影与实测](COMPAT.md) · [自定义行星](PLANETS.md)
+[下载 0.1.2 多人测试包及 Bliss 补丁 0.2.16](https://github.com/yiyuyi11/Cosmonautics-Afterglow/releases/tag/bliss-0.2.16) · [光影与实测](COMPAT.md) · [自定义行星](PLANETS.md)
 
 ![铜锈庭近轨，驾驶席第一人称，Bliss 实机](preview/low-cockpit.jpg)
+
+## 深空导航与远景
+
+0.2.16 支持新版 Bliss 固定版本与 Voxy。可选装 [ApricityUI](https://github.com/Tower-of-Sighs/AUI) 1.3.2 打开分栏导航面板。地面用 `/agmark here` 标记基地，进入深空后查看标记和坐标偏差。用 `/agmark survey 18000` 选择附近的新探索目标。详细用法见[深空导航](PLANETS.md)。[界面示例和字段说明](example/aui/README.md)适合交给界面设计者。主世界、铜锈庭、朱砂和暮林星会随距离逐渐显示地表细节。
 
 ## 多人航行与行星云海
 

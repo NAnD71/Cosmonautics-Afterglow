@@ -17,6 +17,21 @@ abstract class CloudSource {
     @Inject(method="readFile",at=@At("RETURN"),cancellable=true)
     private static void afterglow$volume(Path path,CallbackInfoReturnable<String> ci){
         if(!BlissBridge.ENABLED)return;
+        if(BlissBridge.supported(BlissBridge.UNSTABLE) && path.endsWith("lib/volumetricClouds.glsl")
+                && path.toUri().toString().contains("/"+BlissBridge.UNSTABLE+"!")){
+            String src=ci.getReturnValue();
+            if(src==null)return;
+            int end=src.lastIndexOf("return vec4(color, totalAbsorbance);");
+            if(end<0 || !src.contains("float GetCloudShadow(vec3 playerPos, vec3 sunVector){"))return;
+            String patch=src.substring(0,end)+"return mix(vec4(0.,0.,0.,1.), vec4(color, totalAbsorbance), afterglowCloudOpacity);"
+                +src.substring(end+"return vec4(color, totalAbsorbance);".length());
+            patch=patch.replace("return totalShadow;","return mix(1.0,totalShadow,afterglowCloudOpacity);")
+                .replace("vec4 cloudColor = vec4(color, totalAbsorbance);",
+                    "vec4 cloudColor = vec4(color, totalAbsorbance);\nif(afterglowCloudOpacity<=0.)return cloudColor;");
+            ci.setReturnValue("uniform float afterglowCloudOpacity;\n"+patch);
+            LogUtils.getLogger().info("AFSKY Bliss Unstable cloud layers and shadows installed");
+            return;
+        }
         if(BlissBridge.supported(BlissBridge.UNBOUND) && path.toString().endsWith(".glsl") &&
                 path.toUri().toString().contains("/"+BlissBridge.UNBOUND+"!")){
             String raw=ci.getReturnValue();

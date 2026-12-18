@@ -66,9 +66,17 @@ public final class SeatView {
         var vehicle=mc.player.getVehicle();
         var target=mc.getMainRenderTarget();
         if(last!=null && (last.width!=target.viewWidth || last.height!=target.viewHeight))reset();
+        // The destination position may be applied before startSeamlessTransition.
+        // Keep that interpolated camera out of the saved cockpit frame as well.
+        if(!armed && !deep && last!=null && now-saved<240 && dim.equals(source)
+                && Math.abs(mc.gameRenderer.getMainCamera().getPosition().y-mc.player.getY())>=24){
+            display(mc,1);return;
+        }
         if(armed){
             if(dim.equals(source)){
-                if(now-saved<400)return;
+                // A position packet can precede the dimension swap by a frame.
+                // Never present the destination coordinates in the departing world.
+                if(now-saved<400){display(mc,1);return;}
                 reset(); return;
             }
             if(switched==0)switched=now;

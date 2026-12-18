@@ -3,11 +3,18 @@ from hashlib import sha256
 import zipfile
 from package import ROOT, BUILD, OUT, DOCS, PICS, JAR, RELEASE, archive, pack, files
 
-BLISS_VERSION = "0.2.15"
+BLISS_VERSION = "0.2.16"
 
 def kit():
     OUT.mkdir(exist_ok=True)
     entries = {name: ROOT / name for name in (*DOCS, *PICS)}
+    template = "assets/apricityui/apricity/afterglow/flight.html"
+    ui = {name: ROOT/"example/aui"/name for name in ("pack.mcmeta", "README.md")}
+    ui[template] = ROOT/"tools/live/bliss"/template
+    resource = OUT/"Afterglow-AUI-Example.zip"
+    archive(resource, ui)
+    entries["optional/resourcepacks/"+resource.name] = resource
+    entries["example/aui/README.md"] = ui["README.md"]
     for folder, name, target in [
         ("example", "Afterglow-Planets.zip", "datapacks"),
         ("compat/twilightforest", "Afterglow-Twilight.zip", "optional"),
@@ -29,7 +36,7 @@ def kit():
             else:
                 parts = ROOT/"tools/live"/("bliss" if "bliss" in file.name else "shiplight")
                 for src in files(parts):
-                    if src.suffix in (".json",".glsl",".vsh",".fsh"):
+                    if src.suffix in (".json",".glsl",".vsh",".fsh",".png",".mcmeta",".html"):
                         if z.read(src.relative_to(parts).as_posix()) != src.read_bytes():
                             raise ValueError(f"Outdated resource {src}")
         entries[f"{folder}/{file.name}"] = file

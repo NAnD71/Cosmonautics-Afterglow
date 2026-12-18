@@ -38,8 +38,8 @@ def matrix(u, m):
     u.write(np.asarray(m.T, dtype="f4").tobytes())
 
 # A narrow angle above the local tangent includes both the limb and the surface.
-def render(stem, planet, radius, lon, lat, box=0, style=None, night=False):
-    program = programs[stem]
+def render(stem, planet, radius, lon, lat, box=0, style=None, night=False, control=False):
+    program = shared if control else programs[stem]
     pos = np.array([np.sin(lon)*np.cos(lat),np.sin(lat),np.cos(lon)*np.cos(lat)])
     right = np.array([np.cos(lon),0.,-np.sin(lon)])
     tangent = np.cross(pos,right)
@@ -62,6 +62,11 @@ def render(stem, planet, radius, lon, lat, box=0, style=None, night=False):
         mesh = ctx.simple_vertex_array(program,v,"Position","UV0")
     profile = json.loads((ASSETS / f"afterglow_sky/{planet}.json").read_text())
     surface = texture(profile["texture"].split(":")[1])
+    material = None
+    if "Sampler4" in program:
+        material = texture(VAULT.parents[2] / "textures/surface" / (planet + ".png"))
+        material.use(4)
+        program["Sampler4"].value = 4
     ring = profile.get("ring")
     sun = unit(-.73*right + .24*tangent + (-.8 if night else .56)*pos)
     values = dict(Mode=0, Alpha=1., Surface=1., Origin=pos*radius, Spin=(0,0,0,1),
@@ -78,6 +83,7 @@ def render(stem, planet, radius, lon, lat, box=0, style=None, night=False):
     surface.use(0)
     mesh.render()
     a = np.frombuffer(fb.read(),dtype=np.uint8).reshape(SIZE[1],SIZE[0],3)[::-1]
+    if material is not None: material.release()
     surface.release()
     mesh.release()
     v.release()
@@ -88,10 +94,14 @@ def terrain_code(stem):
     src = stem.with_suffix(".fsh").read_text()
     return src[src.index("// BEGIN LOW ORBIT"):src.index("// END LOW ORBIT")]
 
-assert terrain_code(CORE) == terrain_code(VAULT), "Terrain shaders out of sync"
+# Check the shared terrain exactly, then render the extra client material in a separate pass.
+detail = "    rocks=lithosphere(rocks,n,travel,pixel,light,sea,Relief);\n"
+assert terrain_code(CORE) == terrain_code(VAULT).replace(detail,"").replace(", float travel) {",") {")
+shared = ctx.program(vertex_shader=VAULT.with_suffix(".vsh").read_text(),
+                     fragment_shader=VAULT.with_suffix(".fsh").read_text().replace(detail,""))
 programs = {k:shader(k) for k in (CORE, VAULT)}
 sky = texture("textures/sky/rift.png")
-out = ROOT / "preview"
+out = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT / "preview"
 out.mkdir(exist_ok=True)
 for name, args in [
     ("verdigris", ("verdigris",1.027,1.7,.14)),
@@ -105,10 +115,16 @@ for name, args in [
     ("far", ("gloam",2.25,.1,.08)),
 ]:
     a,b = (render(k,*args) for k in (CORE, VAULT))
-    error = np.abs(a.astype(float)-b).mean()
+    baseline = render(VAULT,*args,control=True)
+    error = np.abs(a.astype(float)-baseline).mean()
+    change = np.abs(b.astype(float)-baseline).mean()
+    print(name,"material diff",round(change,4))
+    if name in ("atlas","far"): assert change < .01
+    if name in ("verdigris","gloam","cinnabar"): assert change > .001
     print(name, "mean diff", round(error,3), "luma", round(a.mean(),1))
     assert a.std() > 3 and error < .6
     if name in ("verdigris","cinnabar","gloam"):
+        Image.fromarray(b).save(out / f"detail-{name}.jpg", quality=95, subsampling=0)
         Image.fromarray(a).save(out / f"low-{name}.jpg", quality=95, subsampling=0)
     if name == "far":
         assert np.array_equal(a,render(CORE,*args,style=0))

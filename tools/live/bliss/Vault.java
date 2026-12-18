@@ -30,8 +30,42 @@ public final class Vault {
     private record Skin(ResourceLocation texture,Vector3f halo,Vector4f ring,Vector3f color,int relief){}
     private record Disc(CubePlanet body,Vector3D eye,Skin skin){}
     private static final ResourceLocation SKY=ResourceLocation.parse("afterglow:textures/sky/rift.png");
+    private static final ResourceLocation[] SURFACES=java.util.stream.Stream.of("terra","verdigris","cinnabar","gloam")
+            .map(x->ResourceLocation.parse("afterglow_bliss:textures/surface/"+x+".png")).toArray(ResourceLocation[]::new);
     private static final Matrix4f inverse=new Matrix4f();
     private static final Matrix4f project=new Matrix4f();
+    private static final Matrix4f localView=new Matrix4f();
+    private static boolean terrain;
+    private static float altitude;
+    private static int warmed;
+    private static final ResourceLocation[] WARM={
+        SKY,ResourceLocation.parse("afterglow:textures/planet/verdigris.png"),ResourceLocation.parse("afterglow:textures/planet/cinnabar.png"),
+        ResourceLocation.parse("afterglow:textures/planet/gloam.png"),SURFACES[0],SURFACES[1],SURFACES[2],SURFACES[3]};
+    @SubscribeEvent public static void warm(net.neoforged.neoforge.client.event.ClientTickEvent.Post event){
+        var mc=Minecraft.getInstance();
+        if(warmed>=WARM.length || mc.level==null || mc.player==null || mc.player.tickCount%8!=0
+                || !BlissBridge.active() || !BlissBridge.horizon())return;
+        var id=WARM[warmed++];
+        if(mc.getResourceManager().getResource(id).isPresent())
+            mc.getTextureManager().preload(id,net.minecraft.Util.backgroundExecutor());
+    }
+    /** In the immediate Earth neighbourhood our full-screen disc and sky cover the
+     * native sky completely. Avoid a second cloud texture and duplicate sphere meshes.
+     * Keep native rendering for other frames and if the fallback renderer is needed. */
+    public static boolean coversEarthOrbit(){
+        if(!available() || skins==null || !BlissBridge.horizon() || !BlissBridge.deepPass()
+                || !DeepSpaceHandler.hasReceivedPosition())return false;
+        var u=DeepSpaceHandler.getUniverse();
+        var p=u==null?null:u.getPlanetByDimension(net.minecraft.world.level.Level.OVERWORLD);
+        var orbit=DeepSpaceHandler.getReceivedPosition();
+        return p!=null && p.orekitFrame()==orbit.getFrame()
+                && orbit.getCurrentPosition().getNorm()<p.radius()*1.08;
+    }
+    public static boolean replacingMap(){
+        return terrain && available() && viewedDimension==net.minecraft.world.level.Level.OVERWORLD
+                && Minecraft.getInstance().level!=null && Minecraft.getInstance().level.dimension()==viewedDimension
+                && BlissBridge.horizon() && BlissBridge.active();
+    }
     private static ShaderInstance program;
     private static Map<String,Skin> skins;
     private static float partial,visibility,cloudWeight;
@@ -46,7 +80,7 @@ public final class Vault {
     private static boolean valid,reported,failed;
     @SubscribeEvent
     public static void shaders(RegisterShadersEvent e){
-        program=null;skins=null;reported=failed=false;
+        program=null;skins=null;warmed=0;reported=failed=false;
         if(!BlissBridge.ENABLED)return;
         try{
             e.registerShader(new ShaderInstance(e.getResourceProvider(),ResourceLocation.parse("afterglow_bliss:vault"),
@@ -92,14 +126,17 @@ public final class Vault {
         // Keep the original Overworld ascent. Match PlanetPass.localHorizon on alien worlds.
         boolean earth=viewedDimension==net.minecraft.world.level.Level.OVERWORLD;
         double height=e.getCamera().getPosition().y;
+        altitude=(float)height;
+        terrain=earth && BlissBridge.horizon();
         float u=surface?BlissBridge.orbitProgress(earth,height):1f;
         cloudSea = surface ? BlissBridge.profile(world) : null;
         cloudWeight = cloudSea != null && cloudSea.enabled() && cloudSea.coverage()>0
                 && BlissBridge.useBlissClouds() ? cloudSea.blend(height) : 0;
-        if(u==0 && cloudWeight==0)return;
+        if(u==0 && cloudWeight==0 && (!terrain || height<95))return;
         visibility=u*u*(3-2*u);
         partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
         inverse.rotation(e.getCamera().rotation()).mul(new Matrix4f(e.getProjectionMatrix()).invert());
+        localView.set(inverse);
         project.set(inverse).invert();
         valid=inverse.isFinite() && project.isFinite();
     }
@@ -118,12 +155,21 @@ public final class Vault {
             Vector3D point;
             dev.devce.rocketnautics.shaded.orekit.frames.Frame frame;
             if(surface){
+                terrain=terrain && VoxyDepth.texture(world)>0;
+                if(terrain) {
+                    // Follow negotiated VSS coverage; by the time the LOD projection becomes
+                    // sub-pixel the same Earth shader as in deep space owns the full ground.
+                    float reach=VoxyDepth.radius();
+                    float start=Math.clamp(reach*.85f,420f,3000f);
+                    float u=Math.clamp((altitude-start)/(Math.max(3400f,start*3.1f)-start),0f,1f);
+                    visibility=u*u*(3-2*u);
+                }
                 var home=universe.getPlanetByDimension(world.dimension());
                 if(home==null || home.linkedDimension()==null)return;
                 // A planet can opt out of the orbital sky while still having a local cloud deck.
                 if(visibility==0 || (home.id()!=earth.id() && (!home.linkedDimension().renderUniverseInDimension()
                         || !skins.containsKey(home.frame().getName())))) {
-                    if (cloudWeight>0) compose(List.of(),null,targets.getDepthTextureNoTranslucents().getTextureId());
+                    if (cloudWeight>0 || terrain) compose(List.of(),null,targets.getDepthTextureNoTranslucents().getTextureId());
                     return;
                 }
                 date=DeepSpaceHandler.getPredictedUniverseDate(partial);
@@ -177,6 +223,7 @@ public final class Vault {
         var shader=RenderSystem.getShader();
         int tex=RenderSystem.getShaderTexture(0);
         int priorDepth=RenderSystem.getShaderTexture(1),priorAtlas=RenderSystem.getShaderTexture(2);
+        int priorLod=RenderSystem.getShaderTexture(3),priorSurface=RenderSystem.getShaderTexture(4);
         try{
             var target=Minecraft.getInstance().getMainRenderTarget();
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,target.frameBufferId);
@@ -185,15 +232,30 @@ public final class Vault {
             RenderSystem.setShader(()->program);
             RenderSystem.setShaderTexture(1,opaqueDepth);
             RenderSystem.setShaderTexture(2,net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
-            program.safeGetUniform("View").set(inverse);
+            int lod=terrain?VoxyDepth.texture(Minecraft.getInstance().level):0;
+            RenderSystem.setShaderTexture(4,SURFACES[0]);
+            RenderSystem.setShaderTexture(3,lod>0?lod:opaqueDepth);
+            program.safeGetUniform("View").set(localView);
+            program.safeGetUniform("Horizon").set(lod>0 ? altitude : 0f, VoxyDepth.radius(), visibility);
+            if(lod>0 && altitude>=95 && visibility<1) {
+                var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+                program.safeGetUniform("Origin").set((float)(camera.x%131072),altitude,(float)(camera.z%131072));
+                program.safeGetUniform("Sun").set((float)Math.cos(Minecraft.getInstance().level.getSunAngle(partial)),0f,0f);
+                program.safeGetUniform("Alpha").set(1-visibility);
+                program.safeGetUniform("Project").set(project);
+                draw(6,SKY);
+            }
             program.safeGetUniform("Project").set(project);
             if (cloudWeight>0 && (list.isEmpty() || visibility<1))
                 clouds(list.isEmpty() ? cloudWeight : cloudWeight*(1-visibility));
             if(list.isEmpty())return;
+            program.safeGetUniform("View").set(inverse);
             program.safeGetUniform("Alpha").set(visibility);
             draw(0,SKY);
             for(var d:list)planet(d,date);
         }finally{
+            RenderSystem.setShaderTexture(4,priorSurface);
+            RenderSystem.setShaderTexture(3,priorLod);
             RenderSystem.setShaderTexture(0,tex);RenderSystem.setShader(()->shader);
             RenderSystem.setShaderTexture(1,priorDepth);RenderSystem.setShaderTexture(2,priorAtlas);
             if(!cull)RenderSystem.disableCull();
@@ -235,6 +297,7 @@ public final class Vault {
         program.safeGetUniform("Halo").set(d.skin.halo);
         program.safeGetUniform("Relief").set(d.skin.relief);
         program.safeGetUniform("Surface").set(1f);
+        RenderSystem.setShaderTexture(4,SURFACES[d.skin.relief]);
         draw(d.skin==EARTH?3:1,d.skin.texture);
     }
     private static Vector3f rgb(int color) {

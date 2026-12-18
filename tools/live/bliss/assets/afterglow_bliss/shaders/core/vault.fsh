@@ -2,6 +2,9 @@
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
+uniform sampler2D Sampler3;
+uniform sampler2D Sampler4;
+uniform vec3 Horizon; // Local camera Y, VSS radius in blocks, orbital blend
 in vec2 GlassUV;
 uniform int Mode;
 uniform int Box;
@@ -21,6 +24,36 @@ vec2 longitude(vec3 p){
     return vec2(atan(p.x,-p.z)/(2.*PI)+.5,asin(clamp(p.y,-1.,1.))/PI+.5);
 }
 vec3 local(vec3 p){ return p+2.*cross(Spin.xyz,cross(Spin.xyz,p)+Spin.w*p); }
+// Periodic three-axis mapping avoids poles, face seams and abrupt LOD swaps.
+// Fade a band before its texels shrink below the projected footprint.
+vec3 materialBand(vec3 n,float f) {
+    vec3 w=n*n; w*=w; w/=dot(w,vec3(1.));
+    vec3 p=n*f;
+    return texture(Sampler4,p.yz).rgb*w.x+texture(Sampler4,p.zx+.315).rgb*w.y+
+           texture(Sampler4,p.xy-.173).rgb*w.z;
+}
+vec3 lithosphere(vec3 base,vec3 n,float depth,float footprint,vec3 light,float water,int style){
+    float regional=(1.-smoothstep(.035,.22,depth))*(1.-smoothstep(.00052,.0012,footprint));
+    if(regional<.001)return base;
+    float closeup=(1.-smoothstep(.005,.04,depth))*(1.-smoothstep(.000070,.00019,footprint));
+    vec3 region=materialBand(n,7.53)-.5;
+    vec3 grains=vec3(0.);
+    if(closeup>.001)grains=materialBand(n,43.37)-.5;
+    float stratum=region.x+.26*region.y+closeup*(.36*grains.x+.28*grains.y);
+    float bump=(region.b+.37*closeup*grains.b)*dot(light,normalize(vec3(.8,.46,.38)));
+    float relief=clamp(.65*stratum+.45*bump,-.33,.35);
+    vec3 rock=base*(1.+relief);
+    if(style==2){
+        rock+=vec3(.29,.096,.018)*smoothstep(.15,.48,region.g+.24*grains.g*closeup);
+    }else if(style==3){
+        rock+=vec3(.064,.006,.104)*smoothstep(.02,.45,stratum);
+    }else{
+        // Let shallow banks take a sea-green tint and keep open water calm.
+        rock=mix(rock,base+vec3(.01,.064,.067)*smoothstep(.0,.32,stratum),water);
+        rock=mix(rock,vec3(.80,.89,.89),.53*(1.-water)*smoothstep(.28,.55,stratum));
+    }
+    return mix(base,rock,regional);
+}
 // BEGIN LOW ORBIT. Kept in sync with the post-Iris pass by tools/preview_orbit.py.
 // Lattice interpolation in planet coordinates. No polar UV scale or repeating atlas tiles.
 vec4 noiseHash(uvec4 v) {
@@ -55,7 +88,7 @@ float billows(vec3 p,float pixel){
     return strata(q*2.,pixel*4.)+.42*strata(q*13.8,pixel*27.);
 }
 vec3 nearOrbit(vec3 base, vec3 n, vec3 normal, vec3 d, vec3 light,
-               float pixel, float mu, float lit, float limb) {
+               float pixel, float mu, float lit, float limb, float travel) {
     vec3 q=n*86.;
     vec3 fold=vec3(terrainNoise(q),terrainNoise(q.yzx+7.),terrainNoise(q.zxy-3.));
     q+=fold*.64;
@@ -97,6 +130,7 @@ vec3 nearOrbit(vec3 base, vec3 n, vec3 normal, vec3 d, vec3 light,
     relief=clamp(relief+.37*detail*(1.-smoothstep(.00022,.00075,pixel)),-.235,.235);
     relief*=1.-smoothstep(.00055,.0026,pixel);
     rocks=mix(rocks,base,.19)*(1.+(.38*height-relief)*(1.-sea));
+    rocks=lithosphere(rocks,n,travel,pixel,light,sea,Relief);
     float spec=pow(max(0.,dot(reflect(d,normal),light)),72.);
     vec3 surface=rocks*(lit+.06)+sea*spec*lit*vec3(.44,.58,.67);
     // Thin cloud shell. Project rays and sunlight to different positions for parallax and shadow.
@@ -166,7 +200,7 @@ float weather(vec2 p){
     }
     return v;
 }
-vec3 marble(vec3 n){
+vec3 marble(vec3 n,float travel,float px,vec3 light){
     vec2 p=n.xy+vec2(.37,-.51)*(n.z-1.);
     vec2 base=p*61.+vec2(23.73,12.49);
     float hill=weather(base+vec2(1.27,-.32));
@@ -178,6 +212,7 @@ vec3 marble(vec3 n){
     vec3 color=mix(sea,coast,smoothstep(.54,.554,land));
     color=mix(color,vec3(.76,.855,.86),smoothstep(.67,.76,land+.11*(relief-.5)));
     color=mix(color,vec3(.73,.87,.94),smoothstep(.77,.95,abs(n.y)+.12*(hill-.5)));
+    color=lithosphere(color,n,travel,px,light,1.-smoothstep(.52,.554,land),0);
     // Wind bends the broad fronts before higher-frequency filaments are added.
     vec2 wind=vec2(weather(base*.80+vec2(1.9,4.1)),weather(base*.66+vec2(-1.3,2.7)))-.5;
     vec2 q=(p*mat2(.93,.36,-.36,.93))*vec2(104.,266.)+vec2(4.92,12.72);
@@ -209,7 +244,8 @@ vec4 blueWorld(vec3 o,vec3 d,vec3 L){
     float mu=dot(n,L);
     float day=smoothstep(-.22,.16,mu);
     float sun=.37+.63*sqrt(max(mu,0.));
-    vec3 color=marble(n)*(.11+day*sun);
+    float pixel=max(length(dFdx(n)),length(dFdy(n)));
+    vec3 color=marble(n,hit,pixel,L)*(.11+day*sun);
     color+=vec3(.006,.018,.054);
     float rim=Box==0?exp(-abs(edge)/(width*1.4)):pow(max(0.,1.+dot(d,n)),8.);
     float air=(1.-exp(-hit*13.))*(.86-.70*smoothstep(1.07,1.75,h));
@@ -271,12 +307,54 @@ vec4 cloudSea(vec3 d){
     if(alpha<.002)discard;
     return vec4(top,alpha);
 }
+// Atmospheric perspective in the strip between VSS coverage and orbital relief.
+// Reconstruct the footprint at sea level rather than stretching the last LOD row.
+bool terrainHit(){
+    vec2 uv=gl_FragCoord.xy/vec2(textureSize(Sampler1,0));
+    float z=texture(Sampler3,uv).r;
+    return z>0. && z<1.;
+}
+vec4 horizon(vec3 d){
+    float down=-d.y;
+    float height=max(1.,Horizon.x-64.);
+    float reach=Horizon.y;
+    float t=height/max(.025,down);
+    float dist=t*length(d.xz);
+    float farEdge=smoothstep(.48,1.02,dist/reach);
+    float climb=smoothstep(180.,reach*1.65,height);
+    float strength=smoothstep(95.,310.,Horizon.x)*smoothstep(.004,.105,down);
+    float haze=exp(-t/5000.)*smoothstep(.0,.32,down);
+    vec2 p=(Origin.xz+d.xz*t)/2600.;
+    float base=weather(p*.87+19.);
+    float ridge=weather(p*3.8+vec2(7.8,11.1));
+    float land;
+    vec2 pos=p*.91+vec2(.75,1.33);
+    vec3 mat=texture(Sampler4,pos).rgb-.5;
+    float mass=.51*base+.29*ridge+.20*weather(p*11.+.17*mat.y)+.18*mat.r;
+    land=smoothstep(.413,.467,mass);
+    vec3 banks=mix(vec3(.022,.15,.275),vec3(.041,.47,.50),smoothstep(.29,.444,mass));
+    vec3 relief=mix(banks,mix(vec3(.047,.225,.18),vec3(.47,.54,.36),
+            smoothstep(.38,.8,mass+.20*mat.g))*(.87+.33*mat.b+.21*mat.g),land);
+    vec2 wind=vec2(weather(p*.66-11.),weather(p*.64+23.))-.5;
+    vec2 q=p*vec2(1.96,3.75)+wind*.85+vec2(8.4,1.7);
+    float rolls=weather(q);
+    float thread=weather(q*vec2(4.2,7.6)+wind+.32*rolls);
+    float wisps=smoothstep(.445,.638,.71*rolls+.29*thread+.045*mat.g);
+    vec3 silver=mix(vec3(.43,.60,.76),vec3(.93,.966,1.),smoothstep(.40,.68,rolls+.22*(thread-.5)));
+    relief=mix(relief,silver,wisps*mix(.15,.90,smoothstep(235.,685.,height)));
+    vec3 air=mix(vec3(.32,.455,.635),vec3(.21,.40,.63),climb);
+    vec3 col=mix(air,relief,haze*mix(.53,.98,smoothstep(145.,540.,height)));
+    col*=mix(vec3(.09,.13,.24),vec3(1.),smoothstep(-.24,.35,Sun.x));
+    float cover=terrainHit()?mix(farEdge*.86,1.,climb):1.;
+    return vec4(col,cover*strength*Alpha);
+}
 void celestial() {
     if(Mode==2){
         fragColor=vec4(texture(Sampler0,Ray.xy*.5+.5).rgb,Alpha);
         return;
     }
     vec3 d=normalize(Ray);
+    if(Mode==6){fragColor=horizon(d);return;}
     if(Mode==5){fragColor=cloudSea(d);return;}
     if(Mode==4){fragColor=stellarDisc(d);return;}
     if(Mode==0){
@@ -324,7 +402,7 @@ void celestial() {
         if(Relief!=0 && hit<.89){
             float pixel=rayPixel*hit/max(.085,abs(dot(d,normal)));
             float closeup=1.-smoothstep(.20,.89,hit);
-            color=mix(color,nearOrbit(albedo,n,normal,d,L,pixel,mu,lit,limb),closeup);
+            color=mix(color,nearOrbit(albedo,n,normal,d,L,pixel,mu,lit,limb,hit),closeup);
         }
         // Soft highlight shoulder to retain the ice and cloud highlights at the limb.
         vec3 excess=max(vec3(0.),color-.78);
