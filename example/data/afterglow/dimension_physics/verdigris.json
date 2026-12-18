@@ -1,0 +1,28 @@
+{
+  "dimension": "afterglow:verdigris",
+  "priority": 1000,
+  "base_gravity": [
+    0,
+    -7.4,
+    0
+  ],
+  "base_pressure": 0.88,
+  "pressure_function": [
+    {
+      "altitude": 1600,
+      "value": 1,
+      "slope": 0
+    },
+    {
+      "altitude": 5400,
+      "value": 0,
+      "slope": 0
+    }
+  ],
+  "universal_drag": 0.008,
+  "magnetic_north": [
+    0,
+    0,
+    -1
+  ]
+}

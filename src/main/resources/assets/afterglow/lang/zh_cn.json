@@ -1,0 +1,9 @@
+{
+ "afterglow.spent": "这座观星台的守卫已被唤醒或击败。",
+ "afterglow.peaceful": "请在非和平难度下唤醒守卫。",
+ "afterglow.invalid_entity": "守卫配置需要生物实体。",
+ "afterglow.blocked": "请离开祭坛顶端，并清理上方空间。",
+ "afterglow.loot_missing": "奖励表缺失，祭坛未激活。",
+ "biome.afterglow.verdigris_ridges":"铜锈山脊",
+ "biome.afterglow.cinnabar_caldera":"朱砂火山口"
+}

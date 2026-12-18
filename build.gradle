@@ -1,0 +1,48 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+group = 'dev.afterglow'
+version = '0.1.0'
+base.archivesName = 'afterglow-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def unpackCompanion = tasks.register('unpackCompanion', Sync) {
+    from zipTree('deps/sable-neoforge-1.21.1-2.0.6.jar')
+    include 'META-INF/jarjar/sable-companion-common-*.jar'
+    into layout.buildDirectory.dir('sable-compile')
+}
+dependencies {
+    compileOnly files(unpackCompanion.map { it.outputs.files.asFileTree.matching { include '**/*.jar' } })
+    compileOnly files('deps/cosmonautics-26.12.310.jar')
+    compileOnly files('deps/sable-neoforge-1.21.1-2.0.6.jar')
+}
+
+neoForge {
+    version = '21.1.268'
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+    }
+    mods {
+        afterglow { sourceSet sourceSets.main }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn unpackCompanion
+    options.encoding = 'UTF-8'
+    options.release = 21
+    // The upstream jar includes an Orekit compiler service entry without its provider.
+    // Keep annotation processors isolated from compileOnly dependencies.
+    options.annotationProcessorPath = files(layout.buildDirectory.dir('empty-processors'))
+    // The optional bridge uses string Mixin targets and Mojang names.
+    options.compilerArgs += ['-proc:none']
+}
+tasks.named('jar') { from('LICENSE') }
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-only"
+[[mods]]
+modId="sable_shiplight"
+version="1.0.2"
+displayName="Sable Ship Lights"
+description="Moving block lights and directional cabin shading for Sable vessels using Iris."
+[[mixins]]
+config="shiplight.mixins.json"
+[[dependencies.sable_shiplight]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="CLIENT"
+[[dependencies.sable_shiplight]]
+modId="iris"
+type="required"
+versionRange="[1.8.14-beta.1+mc1.21.1]"
+ordering="NONE"
+side="CLIENT"
+[[dependencies.sable_shiplight]]
+modId="sable"
+type="required"
+versionRange="[2.0.6,2.1)"
+ordering="NONE"
+side="CLIENT"

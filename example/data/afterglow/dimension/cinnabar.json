@@ -1,0 +1,11 @@
+{
+  "type": "afterglow:cinnabar",
+  "generator": {
+    "type": "minecraft:noise",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "afterglow:cinnabar_caldera"
+    },
+    "settings": "afterglow:cinnabar"
+  }
+}

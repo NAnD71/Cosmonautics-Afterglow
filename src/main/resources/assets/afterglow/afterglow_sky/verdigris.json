@@ -1,0 +1,5 @@
+{
+  "texture": "afterglow:textures/planet/verdigris.png",
+  "atmosphere": "#69DBFF",
+  "ring": {"inner":1.38, "outer":2.32, "tilt":26, "pitch":0.34, "color":"#FFD79E"}
+}

@@ -1,0 +1,9 @@
+{
+ "afterglow.spent":"This observatory has already been challenged.",
+ "afterglow.peaceful":"The guardian sleeps on Peaceful difficulty.",
+ "afterglow.invalid_entity":"The guardian must be a mob.",
+ "afterglow.blocked":"Step off the altar and clear the space above it.",
+ "afterglow.loot_missing":"Reward table missing. The altar remains dormant.",
+ "biome.afterglow.verdigris_ridges":"Verdigris Ridges",
+ "biome.afterglow.cinnabar_caldera":"Cinnabar Caldera"
+}

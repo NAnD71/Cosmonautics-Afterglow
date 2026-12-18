@@ -1,0 +1,27 @@
+{
+  "name": "gloam",
+  "parent": "sol",
+  "priority": 1000,
+  "radius": 1220000,
+  "acceleration_at_surface": 9.81,
+  "position": {
+    "type": "circular_orbit_period",
+    "orbit_axis": {"x": 0.08, "y": 0.99679486, "z": 0},
+    "period_seconds": 962000
+  },
+  "rotation": {
+    "type": "period",
+    "period_seconds": 8700,
+    "rotation_axis": {"x": 0, "y": -1, "z": 0}
+  },
+  "planet_extras": {"light_source_name":"sol","has_clouds":true},
+  "planet_texture": {"type":"resloc","texture":"afterglow:textures/planet/gloam.png"},
+  "dimension_data": {
+    "linked_dimension": "twilightforest:twilight_forest",
+    "allowed_transfer": "all",
+    "dimension_transfer_height": 3200,
+    "render_universe_in_dimension": false,
+    "apply_gravity_correction_to_entities_in_dimension": false,
+    "atmosphere_composition": {"1600":[],"4200":["low_density","drowning"]}
+  }
+}

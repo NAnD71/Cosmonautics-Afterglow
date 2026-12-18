@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-only"
+
+[[mods]]
+modId = "afterglow"
+version = "0.1.0"
+displayName = "Cosmonautics: Afterglow"
+description = '''Data-driven planetary exploration, structures, encounters and rewards for Minecraft.'''
+
+[[mixins]]
+config = "afterglow.mixins.json"
+
+[[dependencies.afterglow]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.afterglow]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.268,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.afterglow]]
+modId = "rocketnautics"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"

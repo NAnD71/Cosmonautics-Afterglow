@@ -1,0 +1,48 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.43,
+  "downfall": 0.37,
+  "effects": {
+    "fog_color": 6590868,
+    "sky_color": 2582134,
+    "water_color": 2727066,
+    "water_fog_color": 932167,
+    "grass_color": 6073504,
+    "foliage_color": 9034686,
+    "music": {
+      "sound": "minecraft:music.overworld.stony_peaks",
+      "min_delay": 9000,
+      "max_delay": 16800,
+      "replace_current_music": false
+    }
+  },
+  "carvers": {},
+  "spawn_costs": {},
+  "spawners": {
+    "ambient": [],
+    "axolotls": [],
+    "creature": [],
+    "misc": [],
+    "monster": [],
+    "underground_water_creature": [],
+    "water_ambient": [],
+    "water_creature": []
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "afterglow:copper_seam"
+    ],
+    [],
+    [],
+    [
+      "afterglow:tidelight_field"
+    ],
+    []
+  ]
+}

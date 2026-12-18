@@ -1,0 +1,11 @@
+{
+  "type": "afterglow:verdigris",
+  "generator": {
+    "type": "minecraft:noise",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "afterglow:verdigris_ridges"
+    },
+    "settings": "afterglow:verdigris"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "dimension": "afterglow:verdigris",
+  "structure": "afterglow:meridian_observatory",
+  "altar": "minecraft:waxed_chiseled_copper",
+  "entity": "minecraft:husk",
+  "name": "司辰者 · 铎星",
+  "health": 180,
+  "damage": 3,
+  "scale": 1.6,
+  "armor": 1,
+  "equipment": {
+    "head": "minecraft:golden_helmet",
+    "chest": "minecraft:netherite_chestplate",
+    "legs": "minecraft:golden_leggings",
+    "feet": "minecraft:netherite_boots",
+    "mainhand": "minecraft:trident"
+  },
+  "pulse": {
+    "interval": 160,
+    "radius": 8,
+    "damage": 5,
+    "enrage_at": 0.45
+  },
+  "reward": {
+    "block": "minecraft:chest",
+    "loot_table": "afterglow:chests/meridian_cache"
+  }
+}

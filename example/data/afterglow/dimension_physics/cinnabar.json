@@ -1,0 +1,28 @@
+{
+  "dimension": "afterglow:cinnabar",
+  "priority": 1000,
+  "base_gravity": [
+    0,
+    -3.2,
+    0
+  ],
+  "base_pressure": 0.46,
+  "pressure_function": [
+    {
+      "altitude": 1100,
+      "value": 1,
+      "slope": 0
+    },
+    {
+      "altitude": 3900,
+      "value": 0,
+      "slope": 0
+    }
+  ],
+  "universal_drag": 0.003,
+  "magnetic_north": [
+    0,
+    0,
+    -1
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "required":false,"minVersion":"0.8","package":"dev.shiplight.mixin","compatibilityLevel":"JAVA_21",
+  "client":["LightingSource","ShipUniforms"],"injectors":{"defaultRequire":1}
+}

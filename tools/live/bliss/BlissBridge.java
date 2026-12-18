@@ -1,0 +1,67 @@
+package dev.afterglowbliss;
+
+import net.neoforged.fml.common.Mod;
+import com.mojang.logging.LogUtils;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+/** Opt-in only. An unknown archive, different Iris build or shaderpack must take the normal path. */
+@Mod("afterglow_bliss")
+public final class BlissBridge {
+    public static final String PACK="Bliss_v2.1.2_(Chocapic13_Shaders_edit).zip";
+    private static final String SHA256="f950997b7d17fb1517a65ab57dd53e3dc00610914ece4ee173ffcd2906ede67f";
+    public static final String UNBOUND="ComplementaryUnbound_r5.9.3.zip";
+    public static final String BSL="BSL_v10.1.3 + Clrwl_1.0.5.zip";
+    private static final java.util.Set<String> verified=new java.util.HashSet<>();
+    static {
+        if("reuse".equals(System.getProperty("afterglow.shaders"))){
+            check(PACK,1806728L,SHA256);
+            check(UNBOUND,592634L,"43d16173fd142cdd7d94b0f2e9ae00474b9bc742225ce4666c816c1c49c122b6");
+            check(BSL,1148701L,"e8bcf356a12c688b4c44d9d5862bb866ed2ecc6f90e71ee72dba0774b7857e76");
+        }
+    }
+    public static final boolean ENABLED=!verified.isEmpty();
+    public static boolean supported(String pack){return verified.contains(pack);}
+    private static final net.minecraft.resources.ResourceLocation VERDIGRIS =
+            net.minecraft.resources.ResourceLocation.parse("afterglow:verdigris");
+    public static boolean surface(net.minecraft.resources.ResourceLocation id) {
+        return net.minecraft.world.level.Level.OVERWORLD.location().equals(id) || VERDIGRIS.equals(id);
+    }
+    private static boolean wasVacuum;
+    public static boolean deepPass(){
+        var world=net.minecraft.client.Minecraft.getInstance().level;
+        return world!=null && world.dimension()==dev.devce.rocketnautics.content.RocketDimensions.DEEP_SPACE && active();
+    }
+    public static float cloudOpacity(){
+        var mc=net.minecraft.client.Minecraft.getInstance();
+        var world=mc.level;
+        boolean here=world!=null && world.dimension().location().toString().equals("rocketnautics:deep_space");
+        if(here!=wasVacuum)LogUtils.getLogger().info("AFSKY disable {} clouds = {}",
+                PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())?"Bliss":net.irisshaders.iris.Iris.getCurrentPackName(),here);
+        wasVacuum=here;
+        if(here)return 0;
+        if(world==null || world.dimension()!=net.minecraft.world.level.Level.OVERWORLD || mc.player==null)return 1;
+        // Both sides of the stock 20k launch / 19k reentry have the same cloud-free horizon.
+        float t=(float)Math.clamp((mc.player.getY()-8000.0)/10000.0,0.0,1.0);
+        return 1-t*t*(3-2*t);
+    }
+    public static boolean active(){
+        return ENABLED && supported(net.irisshaders.iris.Iris.getCurrentPackName())
+            && net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse()
+            && !net.irisshaders.iris.api.v0.IrisApi.getInstance().isRenderingShadowPass();
+    }
+    private static void check(String name,long size,String sha) {
+        try {
+            var zip=Path.of("shaderpacks",name);
+            if(!Files.isRegularFile(zip) || Files.size(zip)!=size)return;
+            var digest=MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(zip));
+            if(HexFormat.of().formatHex(digest).equals(sha))verified.add(name);
+        } catch (Exception failure) {
+            LogUtils.getLogger().warn("Afterglow could not verify {}",name,failure);
+        }
+    }
+    public BlissBridge() {
+        LogUtils.getLogger().info("Bliss shared pipeline policy enabled: {}",ENABLED);
+    }
+}

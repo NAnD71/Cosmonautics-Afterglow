@@ -1,0 +1,7 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-only"
+[[mods]]
+modId = "afterglow_probe"
+version = "0.1.0"
+displayName = "Afterglow data verification"

@@ -1,0 +1,94 @@
+{
+  "type": "minecraft:cache_2d",
+  "argument": {
+    "type": "minecraft:add",
+    "argument1": {
+      "type": "minecraft:spline",
+      "spline": {
+        "coordinate": {
+          "type": "minecraft:noise",
+          "noise": "afterglow:wells",
+          "xz_scale": 0.75,
+          "y_scale": 0
+        },
+        "points": [
+          {
+            "location": -1.5,
+            "value": -0.18,
+            "derivative": 0
+          },
+          {
+            "location": -0.44,
+            "value": -0.18,
+            "derivative": 0
+          },
+          {
+            "location": -0.37,
+            "value": 0.02,
+            "derivative": 0
+          },
+          {
+            "location": -0.18,
+            "value": 0.02,
+            "derivative": 0
+          },
+          {
+            "location": -0.08,
+            "value": 0.24,
+            "derivative": 0
+          },
+          {
+            "location": 0.17,
+            "value": 0.24,
+            "derivative": 0
+          },
+          {
+            "location": 0.26,
+            "value": 0.39,
+            "derivative": 0
+          },
+          {
+            "location": 0.33,
+            "value": 0.71,
+            "derivative": 0
+          },
+          {
+            "location": 0.42,
+            "value": 0.74,
+            "derivative": 0
+          },
+          {
+            "location": 0.51,
+            "value": 0.18,
+            "derivative": 0
+          },
+          {
+            "location": 0.57,
+            "value": -0.23,
+            "derivative": 0
+          },
+          {
+            "location": 1.5,
+            "value": -0.23,
+            "derivative": 0
+          }
+        ]
+      }
+    },
+    "argument2": {
+      "type": "minecraft:mul",
+      "argument1": 0.032,
+      "argument2": {
+        "type": "minecraft:clamp",
+        "input": {
+          "type": "minecraft:noise",
+          "noise": "afterglow:scree",
+          "xz_scale": 1,
+          "y_scale": 0
+        },
+        "min": -1,
+        "max": 1
+      }
+    }
+  }
+}

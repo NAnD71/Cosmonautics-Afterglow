@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.afterglow.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["ApproachMixin", "TemplateMixin", "WarperMixin", "LandingMixin", "SeatMixin"],
+  "client": ["VaultSkyMixin", "PlanetMixin", "CrossingMixin", "IrisMixin"],
+  "injectors": {"defaultRequire": 0}
+}
