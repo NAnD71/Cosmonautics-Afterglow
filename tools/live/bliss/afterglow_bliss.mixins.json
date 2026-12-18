@@ -1,6 +1,6 @@
 {
   "required":false,"minVersion":"0.8","package":"dev.afterglowbliss.mixin",
-  "compatibilityLevel":"JAVA_21","client":["SharedPipeline","CloudSource","CloudUniform","CrossingHook","MountHint","IrisFinish","ShaderSun",
+  "compatibilityLevel":"JAVA_21","client":["SharedPipeline","PlanetMapUpload","OrbitMapUpload","CloudSource","CloudUniform","CrossingHook","MountHint","IrisFinish","ShaderSun",
     "BlockLocations","NprPrograms","NprView","NprKey","NprShipLights","OrbitalShadow","OrbitalFrustum",
     "HullShadowSource","HullShadowUniforms"],"injectors":{"defaultRequire":1}
 }

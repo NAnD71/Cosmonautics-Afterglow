@@ -58,7 +58,10 @@ public final class SeatView {
         }
         var dim=mc.level.dimension().location();
         boolean deep=SPACE.equals(dim);
-        if(!deep && !BlissBridge.surface(dim)){ reset(); return; }
+        if(!deep && !BlissBridge.surface(dim)
+                && !dev.devce.rocketnautics.client.DeepSpaceHandler.shouldRenderPlanetBeneath(mc.level)){
+            reset(); return;
+        }
         long now=Util.getMillis();
         var vehicle=mc.player.getVehicle();
         var target=mc.getMainRenderTarget();
@@ -88,7 +91,8 @@ public final class SeatView {
                 ready=now;
                 LogUtils.getLogger().warn("SEATVIEW timed out, returning control to live view");
             }
-            float t=ready==0?0:Math.clamp((now-ready-65)/210f,0f,1f);
+            // The first ready frame still covers the pose correction. Fade as soon as it is drawn.
+            float t=ready==0?0:Math.clamp((now-ready)/200f,0f,1f);
             if(t<1){
                 display(mc,1-t*t*(3-2*t));
                 return;

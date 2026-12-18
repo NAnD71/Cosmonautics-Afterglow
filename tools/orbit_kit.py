@@ -3,7 +3,7 @@ from hashlib import sha256
 import zipfile
 from package import ROOT, BUILD, OUT, DOCS, PICS, JAR, RELEASE, archive, pack, files
 
-BLISS_VERSION = "0.2.13"
+BLISS_VERSION = "0.2.14"
 
 def kit():
     OUT.mkdir(exist_ok=True)
