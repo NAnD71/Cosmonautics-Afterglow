@@ -243,12 +243,41 @@ vec4 stellarDisc(vec3 d){
     float fade=smoothstep(0.,.6,Surface/max(px,1e-6));
     return vec4(mix(corona,core,disk),mix(min(.93,haze),1.,disk)*fade*Alpha);
 }
+// Local high-altitude weather. Sample along the world ray, with the light
+// offset in the same coordinates so the shading stays attached in a turn.
+vec4 cloudSea(vec3 d){
+    float down=-d.y;
+    vec2 p=Origin.xz+d.xz*(Origin.y/max(.024,down));
+    vec2 wind=vec2(cells(p*.38+19.),cells(p*.41-11.))-.5;
+    vec2 q=p+.68*wind;
+    vec2 L=normalize(Sun.xz);
+    float bank=weather(q*.78+vec2(12.5,-7.4));
+    float tufts=weather(q*4.7+.4*wind);
+    float veil=weather(q*vec2(1.8,9.4)+9.);
+    float body=.77*bank+.18*tufts+.05*veil;
+    float edge=.67-.33*Surface;
+    float mass=smoothstep(edge-.068,edge+.117,body);
+    float sunward=weather((q+L*.065)*.78+vec2(12.5,-7.4));
+    float face=clamp(.52+3.6*(bank-sunward)+1.15*(tufts-.5),0.,1.);
+    float day=smoothstep(-.23,.28,Sun.y);
+    float rim=pow(max(0.,dot(normalize(d.xz+vec2(1.e-5)),L)),4.);
+    float haze=1.-smoothstep(.04,.46,down);
+    vec3 top=mix(Halo,BeltColor,face*.77+.18*mass);
+    top+=vec3(.19,.093,.046)*rim*(1.-smoothstep(.05,.43,abs(Sun.y)))*face;
+    top=mix(top,Halo,.46*haze);
+    top*=mix(vec3(.33,.39,.58),vec3(1.),day);
+    float cover=mass*.92+.075*smoothstep(.52,.70,veil);
+    float alpha=smoothstep(.012,.115,down)*clamp(cover,0.,1.)*Alpha;
+    if(alpha<.002)discard;
+    return vec4(top,alpha);
+}
 void celestial() {
     if(Mode==2){
         fragColor=vec4(texture(Sampler0,Ray.xy*.5+.5).rgb,Alpha);
         return;
     }
     vec3 d=normalize(Ray);
+    if(Mode==5){fragColor=cloudSea(d);return;}
     if(Mode==4){fragColor=stellarDisc(d);return;}
     if(Mode==0){
         fragColor=vec4(texture(Sampler0,longitude(d)).rgb,Alpha);

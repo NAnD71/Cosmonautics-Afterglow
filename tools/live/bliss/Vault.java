@@ -34,7 +34,9 @@ public final class Vault {
     private static final Matrix4f project=new Matrix4f();
     private static ShaderInstance program;
     private static Map<String,Skin> skins;
-    private static float partial,visibility;
+    private static float partial,visibility,cloudWeight;
+    private static dev.afterglow.CloudSea cloudSea;
+    static boolean available() { return program != null && !failed; }
     private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> viewedDimension;
     private static boolean surface;
     private static final Skin EARTH=new Skin(ResourceLocation.parse("afterglow:textures/planet/verdigris.png"),
@@ -90,8 +92,11 @@ public final class Vault {
         // Keep the original Overworld ascent. Match PlanetPass.localHorizon on alien worlds.
         boolean earth=viewedDimension==net.minecraft.world.level.Level.OVERWORLD;
         double height=e.getCamera().getPosition().y;
-        float u=surface?(float)Math.clamp(earth?(height-4200.)/8000.:(height-1400.)/3800.,0.,1.):1f;
-        if(u==0)return;
+        float u=surface?BlissBridge.orbitProgress(earth,height):1f;
+        cloudSea = surface ? BlissBridge.profile(world) : null;
+        cloudWeight = cloudSea != null && cloudSea.enabled() && cloudSea.coverage()>0
+                && BlissBridge.useBlissClouds() ? cloudSea.blend(height) : 0;
+        if(u==0 && cloudWeight==0)return;
         visibility=u*u*(3-2*u);
         partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
         inverse.rotation(e.getCamera().rotation()).mul(new Matrix4f(e.getProjectionMatrix()).invert());
@@ -115,8 +120,12 @@ public final class Vault {
             if(surface){
                 var home=universe.getPlanetByDimension(world.dimension());
                 if(home==null || home.linkedDimension()==null)return;
-                if(home.id()!=earth.id() && (!home.linkedDimension().renderUniverseInDimension()
-                        || !skins.containsKey(home.frame().getName())))return;
+                // A planet can opt out of the orbital sky while still having a local cloud deck.
+                if(visibility==0 || (home.id()!=earth.id() && (!home.linkedDimension().renderUniverseInDimension()
+                        || !skins.containsKey(home.frame().getName())))) {
+                    if (cloudWeight>0) compose(List.of(),null,targets.getDepthTextureNoTranslucents().getTextureId());
+                    return;
+                }
                 date=DeepSpaceHandler.getPredictedUniverseDate(partial);
                 if(date==null)date=DeepSpaceHelper.EPOCH.shiftedBy((world.getDayTime()+partial)*.05);
                 var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -178,6 +187,9 @@ public final class Vault {
             RenderSystem.setShaderTexture(2,net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
             program.safeGetUniform("View").set(inverse);
             program.safeGetUniform("Project").set(project);
+            if (cloudWeight>0 && (list.isEmpty() || visibility<1))
+                clouds(list.isEmpty() ? cloudWeight : cloudWeight*(1-visibility));
+            if(list.isEmpty())return;
             program.safeGetUniform("Alpha").set(visibility);
             draw(0,SKY);
             for(var d:list)planet(d,date);
@@ -224,6 +236,24 @@ public final class Vault {
         program.safeGetUniform("Relief").set(d.skin.relief);
         program.safeGetUniform("Surface").set(1f);
         draw(d.skin==EARTH?3:1,d.skin.texture);
+    }
+    private static Vector3f rgb(int color) {
+        return new Vector3f(color>>16,(color>>8)&255,color&255).div(255f);
+    }
+    private static void clouds(float opacity) {
+        var mc=Minecraft.getInstance();
+        var eye=mc.gameRenderer.getMainCamera().getPosition();
+        double wind=(mc.level.getGameTime()+partial)*.05*cloudSea.wind();
+        double scale=cloudSea.scale();
+        float angle=mc.level.getSunAngle(partial);
+        program.safeGetUniform("Origin").set((float)((eye.x+wind)/scale),
+                (float)((eye.y-cloudSea.height())/scale),(float)((eye.z+.28*wind)/scale));
+        program.safeGetUniform("Sun").set(-(float)Math.sin(angle), (float)Math.cos(angle), .23f);
+        program.safeGetUniform("Halo").set(rgb(cloudSea.shade()));
+        program.safeGetUniform("BeltColor").set(rgb(cloudSea.lit()));
+        program.safeGetUniform("Surface").set(cloudSea.coverage());
+        program.safeGetUniform("Alpha").set(opacity);
+        draw(5,SKY);
     }
     private static void draw(int mode,ResourceLocation tex){
         RenderSystem.setShaderTexture(0,tex);

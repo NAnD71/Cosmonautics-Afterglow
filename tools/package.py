@@ -5,9 +5,9 @@ import hashlib, io, json, zipfile, shutil
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT/"build"
 OUT = ROOT/"dist"
-JAR = BUILD/"libs/afterglow-1.21.1-0.1.1.jar"
+JAR = BUILD/"libs/afterglow-1.21.1-0.1.2.jar"
 DIGEST = hashlib.sha256(JAR.read_bytes()).hexdigest()
-RELEASE = "Afterglow-0.1.1-1.21.1"
+RELEASE = "Afterglow-0.1.2-1.21.1"
 DOCS = ("README.md", "PLANETS.md", "STRUCTURE.md", "COMPAT.md", "LICENSE")
 PICS = tuple("preview/"+n+".png" for n in ("orbit","observatory","gloam","cube")) + tuple(
     "preview/"+p.name for p in sorted((ROOT/"preview").glob("low-*.jpg")))
@@ -71,7 +71,7 @@ def main():
     for name in ("opengl.txt","iris.txt"):
         assert DIGEST in evidence[name].read_text(encoding="utf8")
     report=OUT/"verification.txt"
-    report.write_text("Afterglow 0.1.1 | SHA-256 "+DIGEST+"\n\n"+"\n".join(
+    report.write_text("Afterglow 0.1.2 | SHA-256 "+DIGEST+"\n\n"+"\n".join(
         p.read_text(encoding="utf8").strip()+"\n" for p in evidence.values())+"\n"+"".join(checks),encoding="utf8")
     docs={p:ROOT/p for p in (*DOCS,*PICS)}
     docs["verification.txt"]=report

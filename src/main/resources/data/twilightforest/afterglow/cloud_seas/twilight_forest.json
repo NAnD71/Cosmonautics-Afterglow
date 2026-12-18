@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "height": 265,
+  "fade_start": 910,
+  "fade_end": 1660,
+  "coverage": 0.58,
+  "scale": 1560,
+  "wind": 1.8,
+  "lit": "#EADDFD",
+  "shade": "#575888"
+}

@@ -1,12 +1,18 @@
-# 余晖星海 · Cosmonautics: Afterglow 0.1.1
+# 余晖星海 · Cosmonautics: Afterglow 0.1.2
 
 驾驶机械动力航空学的飞船，从主世界升空，探访铜锈庭和它的卫星朱砂。在铜锈庭的山脊上寻找金环形的子午观星台，挑战司辰者，开启奖励箱。行星、地形、遗迹、Boss 和掉落都可通过数据包调整。
 
 **飞行方式**　Cosmonautics 在地表维度和深空之间转移已装配的 Sable 船体与乘员。Afterglow 提前加载预计落点附近的区块，并补充船体数据迁移。跨维时仍可能短暂停顿，首次试飞请用新存档。
 
-[下载 0.1.1 近轨测试包及 Bliss 补丁 0.2.14](https://github.com/yiyuyi11/Cosmonautics-Afterglow/releases/tag/bliss-0.2.14) · [光影与实测](COMPAT.md) · [自定义行星](PLANETS.md)
+[下载 0.1.2 多人测试包及 Bliss 补丁 0.2.15](https://github.com/yiyuyi11/Cosmonautics-Afterglow/releases/tag/v0.1.2) · [光影与实测](COMPAT.md) · [自定义行星](PLANETS.md)
 
 ![铜锈庭近轨，驾驶席第一人称，Bliss 实机](preview/low-cockpit.jpg)
+
+## 多人航行与行星云海
+
+0.1.2 在专用服提前请求预计入轨区块，乘员进入深空时立即接收轨道位置。使用 Bliss 补丁 0.2.15 时，低空的体积云随高度过渡到该星球的高空云海。主世界、铜锈庭、朱砂、暮林星和月球各有一份[内置配置](PLANETS.md#行星云海)，由服务器同步给客户端。无需另装云海数据包。
+
+![专用服实拍，左侧旧版，右侧新版。上排为进入深空，下排为再入暮林星。](preview/low-multiplayer.jpg)
 
 ## 铜锈庭再入对照
 
@@ -23,7 +29,7 @@
 ## 安装与首次起飞
 
 1. 使用 **Minecraft Java 1.21.1、Java 21、NeoForge 21.1.268**。分别安装 [Create 6.0.10](https://modrinth.com/mod/create)、[Create Aeronautics 1.3.2 bundled](https://modrinth.com/mod/create-aeronautics)、[Sable 2.0.6](https://modrinth.com/mod/sable/version/2.0.6%2Bmc1.21.1) 和 [Create Cosmonautics 26.12.310](https://github.com/ProgradeTeam/Create-Cosmonautics/releases/tag/26.12.310)。发行包不含这些前置。Cosmonautics 已带 Dimensional Sable，请勿重复安装。
-2. 将发行包中的 `mods/afterglow-1.21.1-0.1.1.jar` 放入游戏实例的 `mods/`。联机时服务端和所有客户端都安装同一套模组。
+2. 将发行包中的 `mods/afterglow-1.21.1-0.1.2.jar` 放入游戏实例的 `mods/`。联机时服务端和所有客户端都安装同一套模组。
 3. 新建普通世界，开启结构生成。在「数据包」页打开文件夹，放入 `datapacks/Afterglow-Planets.zip`，返回并启用「余晖星海 · 铜锈庭与朱砂」。**仅在已安装 [暮色森林 4.7.3196](https://www.curseforge.com/minecraft/mc-mods/the-twilight-forest) 时**，可一起启用 `optional/Afterglow-Twilight.zip`，将原暮色森林维度接为暮林星。两个 ZIP 均保持压缩。专用服务器请在首次生成世界前放入 `<世界目录>/datapacks/`。
 4. 建议用种子 `656`，备好供氧、燃料与返航补给。先装配船体、收拢活动机械，再从主世界起飞。只想先看地图，可用 [行星指南](PLANETS.md) 中的创造模式命令。轨道预览命令只移动玩家，请先离开驾驶席。
 
@@ -72,7 +78,7 @@ Afterglow 使用 [GPL-3.0-only](LICENSE)。安装 JDK 21，设置 `JAVA_HOME`，
 .\gradlew.bat build
 ```
 
-输出为 `build/libs/afterglow-1.21.1-0.1.1.jar`。两份数据包独立于 JAR，分别将 `example/` 和 `compat/twilightforest/` 内的 `pack.mcmeta` 与 `data/` 打包即可。
+输出为 `build/libs/afterglow-1.21.1-0.1.2.jar`。两份数据包独立于 JAR，分别将 `example/` 和 `compat/twilightforest/` 内的 `pack.mcmeta` 与 `data/` 打包即可。
 
 ### 可选客户端组件
 

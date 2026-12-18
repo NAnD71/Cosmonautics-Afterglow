@@ -16,6 +16,43 @@
 
 两颗天体均可降落和返航，可用床。地表没有常规生物刷怪表，也没有稳定的木材、食物或推进剂来源。生存模式请带齐补给，保留返航燃料。在深空和高层大气保持供氧。朱砂适合先找一片平坦台地试降，铜锈庭适合沿山脊追踪发光晶簇和观星台。
 
+## 行星云海
+
+主模组 0.1.2 已为每个有地表维度的星球内置一份默认配置。使用 [Bliss 2.1.2 与补丁 0.2.15](COMPAT.md#在深空保留-bliss)，保持体积云开启。相机升至过渡区间时，Bliss 体积云逐渐淡出，带有本星球色调的云海逐渐显现。继续升高后，有近轨渲染的行星会过渡到轨道景观。下降时顺序相反。
+
+| 行星与默认文件 | 云层参考 Y | 过渡区间 Y | 云量参数 | 风速参数 | 风格 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [主世界](src/main/resources/data/minecraft/afterglow/cloud_seas/overworld.json) | 430 | 1400–2600 | 0.62 | 3.4 | 冷白云顶、蓝灰阴影 |
+| [铜锈庭](src/main/resources/data/afterglow/afterglow/cloud_seas/verdigris.json) | 350 | 940–1620 | 0.68 | 4.3 | 青绿、偏密 |
+| [暮林星](src/main/resources/data/twilightforest/afterglow/cloud_seas/twilight_forest.json) | 265 | 910–1660 | 0.58 | 1.8 | 淡紫、缓慢飘移 |
+| [朱砂](src/main/resources/data/afterglow/afterglow/cloud_seas/cinnabar.json) | — | — | 0 | — | 默认无云 |
+| [月球](src/main/resources/data/rocketnautics/afterglow/cloud_seas/moon.json) | — | — | 0 | — | 默认无云 |
+
+### 单独修改一颗星球
+
+将表中对应文件从 `src/main/resources/` 下复制到高优先级数据包，保留以 `data/` 开头的目录结构。服务器加载世界时读取并同步给玩家。改完后重启服务器或重新进入单机存档。配置按**实际维度 ID** 查找，例如暮林星使用 `twilightforest:twilight_forest`，对应 `data/twilightforest/afterglow/cloud_seas/twilight_forest.json`。同一维度只采用优先级最高的整份 JSON，省略字段使用通用值。
+
+给新维度 `example:azure` 添加云海时，创建 `data/example/afterglow/cloud_seas/azure.json`，内容示例如下。
+
+```json
+{
+  "enabled": true,
+  "height": 300,
+  "fade_start": 900,
+  "fade_end": 1600,
+  "coverage": 0.60,
+  "scale": 1400,
+  "wind": 2.5,
+  "lit": "#D9FAFF",
+  "shade": "#546795"
+}
+```
+
+- 高度以维度内相机的 Y 为准，满足 `height < fade_start < fade_end`，各项范围为 −1024 到 1000000。
+- `coverage` 取 0 到 1，控制云团疏密。它与画面中云的实际占比没有固定比例。云团尺度 `scale` 取 200 到 20000，风速 `wind` 取 −100 到 100。向阳色和阴影色用 `#RRGGBB`。
+- `enabled: false` 在该维度关闭 Bliss 云和高空云层。深空中看到的行星图、天气逻辑和地形保持原样。
+- 已接入 Cosmonautics 的新维度若没有配置，沿用该星球是否有云的设定。有云时默认从 Y 1000 到 1750 过渡。未接入的维度保留自身天空。
+
 ## 快速看景
 
 以下命令由有权限的玩家在测试存档中逐条执行。先进入创造模式，开启飞行。从地表上空预览时可以直接切换两颗天体。最后一条命令在铜锈庭搜索自然生成的观星台。

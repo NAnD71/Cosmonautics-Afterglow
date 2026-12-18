@@ -30,6 +30,9 @@ public final class BlissBridge {
     public static boolean surface(net.minecraft.resources.ResourceLocation id) {
         return net.minecraft.world.level.Level.OVERWORLD.location().equals(id) || VERDIGRIS.equals(id) || CINNABAR.equals(id);
     }
+    static float orbitProgress(boolean earth, double cameraY) {
+        return (float) Math.clamp(earth ? (cameraY-4200.)/8000. : (cameraY-1400.)/3800., 0., 1.);
+    }
     private static boolean wasVacuum;
     public static boolean deepPass(){
         var world=net.minecraft.client.Minecraft.getInstance().level;
@@ -43,12 +46,42 @@ public final class BlissBridge {
                 PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())?"Bliss":net.irisshaders.iris.Iris.getCurrentPackName(),here);
         wasVacuum=here;
         if(here)return 0;
-        if(world==null || !surface(world.dimension().location()) || mc.player==null)return 1;
-        // Both sides of the stock 20k launch / 19k reentry have the same cloud-free horizon.
-        boolean earth=world.dimension()==net.minecraft.world.level.Level.OVERWORLD;
+        if(world==null || mc.player==null)return 1;
         double height=mc.gameRenderer.getMainCamera().getPosition().y;
+        if (PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())) {
+            var sea = profile(world);
+            if (sea == null) return 1;
+            if (!sea.enabled()) return 0;
+            if (!Vault.available()) return 1;
+            return 1 - sea.blend(height);
+        }
+        if (!surface(world.dimension().location())) return 1;
+        boolean earth=world.dimension()==net.minecraft.world.level.Level.OVERWORLD;
         float t=(float)Math.clamp(earth?(height-8000.)/10000.:(height-1400.)/3800.,0.,1.);
         return 1-t*t*(3-2*t);
+    }
+    /** Resolve by dimension, including planets that keep their own local sky. */
+    static dev.afterglow.CloudSea profile(net.minecraft.world.level.Level level) {
+        if (level == null || !PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())) return null;
+        var universe = dev.devce.rocketnautics.client.DeepSpaceHandler.getUniverse();
+        if (universe == null) return null;
+        var planet = universe.getPlanetByDimension(level.dimension());
+        if (planet == null) return null;
+        var profile = dev.afterglow.CloudSea.lookup(level);
+        if (profile != null) return profile;
+        return planet.extras().clouds() ? dev.afterglow.CloudSea.DEFAULT : dev.afterglow.CloudSea.CLEAR;
+    }
+    public static boolean useBlissClouds() {
+        var pack = net.irisshaders.iris.Iris.getCurrentPack().orElse(null);
+        if (pack == null || !PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())) return false;
+        var options = pack.getShaderPackOptions().getOptionValues();
+        return options.getOptionSet().getBooleanOptions().containsKey("VOLUMETRIC_CLOUDS")
+                && options.getBooleanValueOrDefault("VOLUMETRIC_CLOUDS");
+    }
+    public static boolean replaceMapClouds() {
+        if (!active()) return false;
+        var sea = profile(net.minecraft.client.Minecraft.getInstance().level);
+        return sea != null && (!sea.enabled() || useBlissClouds());
     }
     public static boolean active(){
         return ENABLED && supported(net.irisshaders.iris.Iris.getCurrentPackName())

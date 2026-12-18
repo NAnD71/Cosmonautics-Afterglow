@@ -3,7 +3,7 @@ from hashlib import sha256
 import zipfile
 from package import ROOT, BUILD, OUT, DOCS, PICS, JAR, RELEASE, archive, pack, files
 
-BLISS_VERSION = "0.2.14"
+BLISS_VERSION = "0.2.15"
 
 def kit():
     OUT.mkdir(exist_ok=True)
@@ -33,7 +33,7 @@ def kit():
                         if z.read(src.relative_to(parts).as_posix()) != src.read_bytes():
                             raise ValueError(f"Outdated resource {src}")
         entries[f"{folder}/{file.name}"] = file
-    for folder in ["example/data", "compat/twilightforest", "src/main/java", "src/main/resources/assets/afterglow/afterglow_sky"]:
+    for folder in ["example/data", "compat/twilightforest", "src/main/java", "src/main/resources/data", "src/main/resources/assets/afterglow/afterglow_sky"]:
         entries.update({p.relative_to(ROOT).as_posix():p for p in files(ROOT/folder)})
     for name in ["example/pack.mcmeta","tools/live/bliss/BlissBridge.java"]:
         entries[name] = ROOT / name
