@@ -8,9 +8,10 @@ BLISS_VERSION = "0.2.16"
 def kit():
     OUT.mkdir(exist_ok=True)
     entries = {name: ROOT / name for name in (*DOCS, *PICS)}
-    template = "assets/apricityui/apricity/afterglow/flight.html"
     ui = {name: ROOT/"example/aui"/name for name in ("pack.mcmeta", "README.md")}
-    ui[template] = ROOT/"tools/live/bliss"/template
+    for page in ("flight", "atlas"):
+        template = f"assets/apricityui/apricity/afterglow/{page}.html"
+        ui[template] = ROOT/"tools/live/bliss"/template
     resource = OUT/"Afterglow-AUI-Example.zip"
     archive(resource, ui)
     entries["optional/resourcepacks/"+resource.name] = resource

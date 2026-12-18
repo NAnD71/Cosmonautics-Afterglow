@@ -39,3 +39,9 @@
 **/__pycache__/
 *.pyc
 *.class
+# Season sources are maintained separately in yiyuyi11/Afterglow-Season-UI.
+/season/
+/season/state/
+/season/**/season-node.json
+/season/**/keys.json
+/season/**/*.sqlite*

@@ -29,7 +29,7 @@ def main():
             cp.extend(vm[vm.index("-p") + 1].split(os.pathsep))
     java = str(args.jdk.resolve() / "bin/java") if args.jdk else "java"
     with tempfile.TemporaryDirectory(dir=HERE) as tmp:
-        sources = [HERE / "FlightCheck.java", *(ROOT / "src/main/java/dev/afterglow/flight").glob("Approach*.java")]
+        sources = [HERE / "FlightCheck.java", ROOT / "src/main/java/dev/afterglow/flight/BeaconCourse.java", *(ROOT / "src/main/java/dev/afterglow/flight").glob("Approach*.java")]
         cp.append(tmp)
         argsfile = Path(tmp) / "check.args"
         argsfile.write_text('-cp "' + os.pathsep.join(cp).replace("\\", "/") + '"\n', encoding="utf-8")
@@ -43,4 +43,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

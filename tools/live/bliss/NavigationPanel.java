@@ -22,7 +22,7 @@ public final class NavigationPanel {
     private static Method create,find,active,text,css,dirty,remove;
     private static Object document,panel,details;
     private static boolean disabled,visible,marked;
-    private static long next;
+    private static long next,exitAt;
     private static void bind() throws ReflectiveOperationException {
         Class<?> doc=Class.forName("com.sighs.apricityui.init.Document");
         Class<?> el=Class.forName("com.sighs.apricityui.init.Element");
@@ -41,16 +41,27 @@ public final class NavigationPanel {
     }
     private static void close(){
         if(document!=null)try{remove.invoke(document);}catch(ReflectiveOperationException|RuntimeException ignored){}
-        document=panel=details=null;visible=marked=false;
+        exitAt=0;document=panel=details=null;visible=marked=false;
         Arrays.fill(nodes,null);Arrays.fill(last,null);next=0;
     }
     private static void disable(Throwable problem){
         close();disabled=true;
         LogUtils.getLogger().warn("Afterglow using native navigation panel",problem);
     }
-    static void hide(){
+    static void dismiss(){
         if(!visible)return;
-        try{css.invoke(panel,"flight off");visible=false;next=0;}
+        long now=System.nanoTime();
+        if(exitAt!=0){if(now>=exitAt)hide();return;}
+        try{
+            css.invoke(panel,"flight leaving");
+            dirty.invoke(document,7);
+            exitAt=now+300_000_000L;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError e){disable(e);}
+    }
+    static void hide(){
+        exitAt=0;
+        if(!visible)return;
+        try{css.invoke(panel,"flight off");dirty.invoke(document,7);visible=false;next=0;}
         catch(ReflectiveOperationException|RuntimeException|LinkageError e){disable(e);}
     }
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event){close();disabled=false;}
@@ -61,6 +72,7 @@ public final class NavigationPanel {
     static boolean show(String mode,String world,String x,String z,String bearing,String target,String delta){
         if(disabled || !ModList.get().isLoaded("apricityui"))return false;
         long now=System.nanoTime();
+        if(exitAt!=0){visible=false;exitAt=0;}
         if(now<next && visible)return true;
         try{
             if(create==null)bind();
@@ -73,7 +85,7 @@ public final class NavigationPanel {
                 LogUtils.getLogger().info("Afterglow ApricityUI navigation ready");
             }
             boolean changed=!visible;
-            if(!visible){css.invoke(panel,"flight");visible=true;}
+            if(!visible){css.invoke(panel,"flight open");visible=true;}
             boolean hasTarget=!target.isEmpty();
             if(marked!=hasTarget){
                 css.invoke(details,hasTarget?"lock":"lock off");
@@ -81,6 +93,11 @@ public final class NavigationPanel {
             }
             String[] values={mode,world,x,z,bearing,target,delta};
             for(int i=0;i<values.length;i++)if(!values[i].equals(last[i])){
+                if(i==0)css.invoke(nodes[i],switch(mode){
+                    case "预计再入" -> "approach";
+                    case "等待同步" -> "waiting";
+                    default -> "normal";
+                });
                 text.invoke(nodes[i],values[i]);last[i]=values[i];changed=true;
             }
             if(changed)dirty.invoke(document,7);

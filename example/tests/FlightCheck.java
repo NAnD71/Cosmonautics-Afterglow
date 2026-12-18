@@ -67,6 +67,50 @@ public class FlightCheck {
         }
     }
 
+    private static void assistReplay(UniverseDefinition universe, CubePlanet planet, boolean sphere) {
+        long start=1_234_567;
+        var date=DeepSpaceHelper.getDateByTicks(start);
+        var rot=planet.getRotationAtTime(date);
+        double radius=planet.radius();
+        var incoming=new TimeStampedPVCoordinates(date,
+            rot.applyTo(new Vector3D(radius+planet.linkedDimension().transitionHeight()+1180,12000,-10000)),
+            rot.applyTo(new Vector3D(-650,175,350)));
+        var orbit=new DeepSpacePosition();
+        orbit.setLocalUniverseTicks(start);
+        orbit.setTimescale(1);
+        orbit.init(universe,planet.orekitFrame(),incoming);
+        int eta=ApproachTrajectory.predict(orbit,planet,sphere);
+        assert eta>0;
+        var end=date.shiftedBy(eta*.05);
+        var initial=planet.getRotationAtTime(end).applyInverseTo(orbit.getPosition(end));
+        double scale=2*radius/59999968.;
+        double targetX=-initial.getZ()+150*scale,targetZ=-initial.getY()-80*scale;
+        double remaining=170;
+        for(int i=0;i<=60;i++){
+            int t=ApproachTrajectory.predict(orbit,planet,sphere);
+            assert t>=0;
+            var now=orbit.getLocalUniverseTime();
+            var then=now.shiftedBy(t*.05);
+            var turn=planet.getRotationAtTime(then);
+            var point=turn.applyInverseTo(orbit.getPosition(then));
+            double dx=(targetX+point.getZ())/scale,dz=(targetZ+point.getY())/scale;
+            remaining=Math.hypot(dx,dz);
+            if(t==0)break;
+            if(i%2==0){
+                var burn=BeaconCourse.steer(point.getX(),point.getY(),point.getZ(),dx,dz,t*.05,scale,sphere,0,0);
+                if(burn!=null){
+                    var dv=turn.applyTo(new Vector3D(burn.x(),burn.y(),burn.z()));
+                    assert dv.getNorm()<=.800001;
+                    var pv=orbit.getCurrentPVCoords();
+                    orbit.init(universe,planet.orekitFrame(),new TimeStampedPVCoordinates(now,pv.getPosition(),pv.getVelocity().add(dv)));
+                }
+            }
+            orbit.propagate(universe);
+        }
+        System.out.printf("Beacon %s sphere=%s, 170 -> %.3f blocks%n",planet.frame().getName(),sphere,remaining);
+        assert remaining<2;
+    }
+
     private static PlanetDefinitionBuilder decode(String json) {
         return PlanetDefinitionBuilder.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
     }
@@ -131,6 +175,8 @@ public class FlightCheck {
         orbitSpacing(universe);
         for (var name : List.of("verdigris", "cinnabar")) {
             var planet = universe.getPlanetById(universe.getIDByFrameName(name).orElseThrow());
+            assistReplay(universe,planet,true);
+            assistReplay(universe,planet,false);
             for (int scale : new int[] {1, 4}) {
                 replay(universe, planet, true, scale);
                 replay(universe, planet, false, scale);
@@ -140,4 +186,3 @@ public class FlightCheck {
         System.out.println("Cosmonautics and Sable OK, 8 bodies in one universe.");
     }
 }
-

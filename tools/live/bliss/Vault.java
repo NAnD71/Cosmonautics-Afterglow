@@ -252,7 +252,7 @@ public final class Vault {
             program.safeGetUniform("View").set(inverse);
             program.safeGetUniform("Alpha").set(visibility);
             draw(0,SKY);
-            for(var d:list)planet(d,date);
+            for(var d:list)planet(d,date,false);
         }finally{
             RenderSystem.setShaderTexture(4,priorSurface);
             RenderSystem.setShaderTexture(3,priorLod);
@@ -266,7 +266,74 @@ public final class Vault {
         }
     }
     private static Vector3f vec(Vector3D v){return new Vector3f((float)v.getX(),(float)v.getY(),(float)v.getZ());}
-    private static void planet(Disc d,AbsoluteDate date){
+    /** Draw the same celestial pass in a square viewport. Never sample hull depth or emit glass here. */
+    static boolean portrait(CubePlanet body,int cx,int cy,int radius){
+        if(!available() || radius<=0)return false;
+        var mc=Minecraft.getInstance();
+        var universe=DeepSpaceHandler.getUniverse();
+        if(universe==null || mc.level==null)return false;
+        if(skins==null)skins=profiles();
+        Skin skin=skins.get(body.frame().getName());
+        if(body.extras().star())skin=STAR;
+        if(skin==null && body==universe.getPlanetByDimension(net.minecraft.world.level.Level.OVERWORLD))skin=EARTH;
+        if(skin==null && body.textureDefinition() instanceof dev.devce.rocketnautics.content.orbit.universe.DeepSpaceTextureDefinition.ResourceLocationDriven fixed)
+            skin=new Skin(fixed.texture(),new Vector3f(),new Vector4f(),new Vector3f(1),0);
+        if(skin==null){
+            var data=dev.afterglowbliss.mixin.AtlasTextures.afterglow$getTextures().get(body.id());
+            if(data==null)return false;
+            skin=new Skin(data.right().getId(),new Vector3f(),new Vector4f(),new Vector3f(1),0);
+        }
+        var date=DeepSpaceHandler.getPredictedUniverseDate(0);
+        if(date==null)date=DeepSpaceHelper.EPOCH.shiftedBy(mc.level.getDayTime()*.05);
+        var back=new Vector3f(0,0,1);
+        if(skin!=STAR){
+            var frame=universe.getFrameByID(body.extras().shadowLightSourceID());
+            if(frame.isEmpty())return false;
+            var sun=vec(frame.get().getStaticTransformTo(body.orekitFrame(),date).transformPosition(Vector3D.ZERO));
+            if(sun.lengthSquared()<1e-8)return false;
+            sun.normalize();
+            var side=new Vector3f(sun).cross(Math.abs(sun.y)>.97f?new Vector3f(1,0,0):new Vector3f(0,1,0)).normalize();
+            back.set(sun).add(side.mul(1.32f)).normalize();
+        }
+        var up=Math.abs(back.y)>.97f?new Vector3f(1,0,0):new Vector3f(0,1,0);
+        float extent=Math.max(1.18f,skin.ring.y*1.1f);
+        double distance=4*extent;
+        var eye=new Vector3D(back.x,back.y,back.z).scalarMultiply(body.radius()*distance);
+        var rays=new Matrix4f().perspective(.52f,1,.01f,100f)
+            .lookAt(new Vector3f(),new Vector3f(back).negate(),up).invert();
+        var win=mc.getWindow();
+        double scale=win.getGuiScale();
+        int size=(int)Math.round(radius*2*scale);
+        int[] vp=new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT,vp);
+        boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST),cull=GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean blend=GL11.glIsEnabled(GL11.GL_BLEND),write=GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        var previous=RenderSystem.getShader();
+        int tex=RenderSystem.getShaderTexture(0),detail=RenderSystem.getShaderTexture(4);
+        try{
+            RenderSystem.viewport((int)Math.round((cx-radius)*scale),win.getHeight()-(int)Math.round((cy+radius)*scale),size,size);
+            RenderSystem.disableDepthTest();RenderSystem.depthMask(false);RenderSystem.disableCull();
+            RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
+            RenderSystem.setShader(()->program);
+            program.safeGetUniform("View").set(rays);
+            program.safeGetUniform("Alpha").set(1f);
+            if(skin==STAR){
+                program.safeGetUniform("Sun").set(0f,0f,-1f);
+                program.safeGetUniform("Surface").set(.146f);
+                draw(7,SKY,true);
+            }else planet(new Disc(body,eye,skin),date,true);
+            return true;
+        }finally{
+            RenderSystem.viewport(vp[0],vp[1],vp[2],vp[3]);
+            RenderSystem.setShaderTexture(0,tex);RenderSystem.setShaderTexture(4,detail);
+            RenderSystem.setShader(()->previous);
+            RenderSystem.depthMask(write);
+            if(depth)RenderSystem.enableDepthTest();
+            if(cull)RenderSystem.enableCull();
+            if(!blend)RenderSystem.disableBlend();
+        }
+    }
+    private static void planet(Disc d,AbsoluteDate date,boolean preview){
         var body=d.body;
         if(d.skin==STAR){
             double distance=d.eye.getNorm();
@@ -298,7 +365,7 @@ public final class Vault {
         program.safeGetUniform("Relief").set(d.skin.relief);
         program.safeGetUniform("Surface").set(1f);
         RenderSystem.setShaderTexture(4,SURFACES[d.skin.relief]);
-        draw(d.skin==EARTH?3:1,d.skin.texture);
+        draw(d.skin==EARTH?3:1,d.skin.texture,preview);
     }
     private static Vector3f rgb(int color) {
         return new Vector3f(color>>16,(color>>8)&255,color&255).div(255f);
@@ -318,13 +385,14 @@ public final class Vault {
         program.safeGetUniform("Alpha").set(opacity);
         draw(5,SKY);
     }
-    private static void draw(int mode,ResourceLocation tex){
+    private static void draw(int mode,ResourceLocation tex){draw(mode,tex,false);}
+    private static void draw(int mode,ResourceLocation tex,boolean preview){
         RenderSystem.setShaderTexture(0,tex);
         program.safeGetUniform("Mode").set(mode);
         var buf=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX);
         buf.addVertex(-1,-1,0).setUv(-1,-1);buf.addVertex(1,-1,0).setUv(-1,-1);
         buf.addVertex(1,1,0).setUv(-1,-1);buf.addVertex(-1,1,0).setUv(-1,-1);
-        HullPass.emitWindows(buf);
+        if(!preview)HullPass.emitWindows(buf);
         BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 }

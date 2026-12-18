@@ -356,7 +356,12 @@ void celestial() {
     vec3 d=normalize(Ray);
     if(Mode==6){fragColor=horizon(d);return;}
     if(Mode==5){fragColor=cloudSea(d);return;}
-    if(Mode==4){fragColor=stellarDisc(d);return;}
+    if(Mode==4 || Mode==7){
+        fragColor=stellarDisc(d);
+        // Fade only the dossier corona before the square viewport boundary.
+        if(Mode==7)fragColor.a*=1.-smoothstep(.164,.254,length(d.xy));
+        return;
+    }
     if(Mode==0){
         fragColor=vec4(texture(Sampler0,longitude(d)).rgb,Alpha);
         return;

@@ -6,16 +6,24 @@
 </head>
 <body>
 <div id="flight" class="flight off">
-    <div class="line top">
-        <div class="mode"><span class="signal"></span><span id="mode">轨道导航</span></div>
-        <span id="world">主世界</span>
+    <div class="rail">
+        <span class="tab">NAV  /  01</span>
+        <span class="caption">AFTERGLOW</span>
+        <span class="spacer"></span>
+        <span class="lit"></span><span class="tick"></span><span class="tick"></span>
     </div>
-    <div class="line coordinates">
-        <div class="axis"><span class="letter">X</span><span id="x">0</span></div>
-        <div class="axis"><span class="letter">Z</span><span id="z">0</span></div>
+    <div class="core">
+        <div class="head">
+            <div class="phase"><span class="slashes">//</span><span id="mode">径向投影</span></div>
+            <span id="world">主世界</span>
+        </div>
+        <div class="coords">
+            <div class="axis"><span class="unit">X</span><span id="x">0</span></div>
+            <div class="axis second"><span class="unit">Z</span><span id="z">0</span></div>
+        </div>
     </div>
     <div id="lock" class="lock off">
-        <div class="line">
+        <div class="destination">
             <span id="bearing">信标</span>
             <span id="target"></span>
         </div>
@@ -25,23 +33,43 @@
 </body>
 <style>
     html,body { margin:0; width:100%; height:100%; pointer-events:none; }
-    body { font-family:default; color:#f3faff; font-size:24px; }
-    .flight {
-        position:fixed; left:37px; top:37px; width:492px;
-        background-color:rgba(7,18,30,0.87);
-        border-left:5px solid #70e5e6; border-radius:8px;
-        padding:20px 27px 20px 27px; pointer-events:none;
-    }
-    .line { display:flex; flex-direction:row; justify-content:space-between; align-items:center; }
-    .top { color:#abc1d1; font-size:24px; }
-    .mode { display:flex; align-items:center; gap:13px; color:#88f4ef; }
-    .signal { display:block; background-color:#71eee8; width:12px; height:12px; border-radius:7px; }
-    .coordinates { padding-top:13px; font-size:36px; }
-    .axis { width:242px; display:flex; align-items:center; gap:15px; }
-    .letter { color:#8caabf; font-size:24px; }
-    .lock { border-top:1px solid #415469; margin-top:17px; padding-top:17px; color:#c7f5f7; }
-    #bearing { color:#7ae1ed; }
-    #delta { color:#ffd390; font-size:24px; padding-top:10px; }
+    body { font-family:default; color:#fafbf8; font-size:24px; }
+    .flight { position:fixed; top:34px; left:34px; width:574px; pointer-events:none; }
+    .rail,.head,.phase,.coords,.axis,.destination { display:flex; flex-direction:row; align-items:center; }
+    .rail { gap:6px; height:29px; }
+    .tab,.caption { font-size:17px; font-weight:bold; letter-spacing:2px; padding:4px 13px; }
+    .tab { background-color:#f5ed36; color:#181914; }
+    .caption { background-color:rgba(23,25,28,0.91); color:#e3e5e4; }
+    .spacer { flex-grow:1; }
+    .lit,.tick { width:9px; height:9px; background-color:#72767b; }
+    .lit { background-color:#f5ed36; }
+    .core,.lock { background-color:rgba(19,21,25,0.91); border-bottom:2px solid #101114; }
+    .head { justify-content:space-between; background-color:rgba(76,79,82,0.38); padding:10px 19px; border-bottom:1px solid #55585a; gap:14px; }
+    .phase { gap:12px; flex-shrink:0; font-size:26px; font-weight:bold; }
+    .slashes,.approach { color:#f5ed36; }
+    .waiting { color:#ffca82; }
+    #world { max-width:342px; color:#e0e3e5; text-align:right; overflow-wrap:anywhere; word-break:break-all; }
+    .coords { padding:13px 0; }
+    .axis { width:285px; justify-content:center; gap:14px; }
+    .second { border-left:1px solid #55585a; }
+    .unit { color:#bfc4c9; border:1px solid #74787a; font-size:20px; padding:1px 6px; }
+    #x,#z { width:207px; font-size:33px; font-weight:bold; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .lock { margin-top:7px; border-left:4px solid #f5ed36; }
+    .destination { padding:11px 17px 9px 16px; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    #bearing { color:#f5ed36; font-weight:bold; font-size:23px; white-space:nowrap; }
+    #target { font-size:22px; color:#e1e3e6; white-space:pre-wrap; }
+    #delta { background-color:rgba(88,91,92,0.32); padding:9px 16px; font-size:24px; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-all; }
     .off { display:none; }
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0px); } }
+    @keyframes slide { from { opacity:0; transform:translateX(-5px); } to { opacity:1; transform:translateX(0px); } }
+    @keyframes depart { from { opacity:1; transform:translateY(0px); } to { opacity:0; transform:translateY(-7px); } }
+    .flight.leaving { animation:depart 300ms ease-in forwards; }
+    .open .rail { animation:rise 230ms cubic-bezier(0.16,1,0.3,1) 0ms both; }
+    .open .core { animation:rise 270ms cubic-bezier(0.16,1,0.3,1) 0ms both; }
+    .open .head { animation:slide 230ms cubic-bezier(0.16,1,0.3,1) 60ms both; }
+    .open .coords { animation:slide 240ms cubic-bezier(0.16,1,0.3,1) 104ms both; }
+    .open .lock { animation:rise 260ms cubic-bezier(0.16,1,0.3,1) 200ms both; }
+    .open .destination { animation:slide 220ms cubic-bezier(0.16,1,0.3,1) 224ms both; }
+    .open #delta { animation:slide 224ms cubic-bezier(0.16,1,0.3,1) 276ms both; }
 </style>
 </html>

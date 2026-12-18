@@ -12,6 +12,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 public final class Afterglow {
     public Afterglow(IEventBus modBus, Dist dist) {
         modBus.addListener(CloudSea::register);
+        if (ModList.get().isLoaded("rocketnautics")) modBus.addListener(dev.afterglow.flight.BeaconAssist::register);
         if (dist == Dist.DEDICATED_SERVER && ModList.get().isLoaded("rocketnautics")) new OrbitSync();
         var bus = NeoForge.EVENT_BUS;
         bus.addListener((AddReloadListenerEvent e) -> e.addListener(new BossCatalog()));

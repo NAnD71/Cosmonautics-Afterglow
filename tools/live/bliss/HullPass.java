@@ -103,7 +103,10 @@ public final class HullPass {
             var be=world.getBlockEntity(p);
             if(be instanceof com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity cc &&
                     net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("copycats:copycat_block")
-                    && cc.getMaterial().canOcclude()){
+                    && (cc.getMaterial().canOcclude()
+                        || cc.getMaterial().getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock
+                        || cc.getMaterial().is(net.minecraft.world.level.block.Blocks.GLASS)
+                        || cc.getMaterial().is(net.minecraft.world.level.block.Blocks.TINTED_GLASS))){
                 state=cc.getMaterial();
                 be=null;
             }
