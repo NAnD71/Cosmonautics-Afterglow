@@ -4,7 +4,7 @@
 
 **飞行方式**　Cosmonautics 在地表维度和深空之间转移已装配的 Sable 船体与乘员。Afterglow 提前加载预计落点附近的区块，并补充船体数据迁移。跨维时仍可能短暂停顿，首次试飞请用新存档。
 
-[下载 0.1.1 近轨测试包](https://github.com/yiyuyi11/Cosmonautics-Afterglow/releases/tag/v0.1.1) · [光影与实测](COMPAT.md) · [自定义行星](PLANETS.md)
+[下载 0.1.1 近轨测试包及 Bliss 补丁 0.2.13](https://github.com/yiyuyi11/Cosmonautics-Afterglow/releases/tag/bliss-0.2.13) · [光影与实测](COMPAT.md) · [自定义行星](PLANETS.md)
 
 ![铜锈庭近轨，驾驶席第一人称，Bliss 实机](preview/low-cockpit.jpg)
 

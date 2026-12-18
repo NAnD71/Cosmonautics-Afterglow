@@ -3,6 +3,8 @@ from hashlib import sha256
 import zipfile
 from package import ROOT, BUILD, OUT, DOCS, PICS, JAR, RELEASE, archive, pack, files
 
+BLISS_VERSION = "0.2.13"
+
 def kit():
     OUT.mkdir(exist_ok=True)
     entries = {name: ROOT / name for name in (*DOCS, *PICS)}
@@ -14,7 +16,7 @@ def kit():
         entries[f"{target}/{name}"] = OUT / name
     for folder, file, marker in [
         ("mods", JAR, "dev/afterglow/client/OrbitStyle.class"),
-        ("optional/client", BUILD/"libs/afterglow-bliss-experiment-0.2.12.jar", "dev/afterglowbliss/Vault.class"),
+        ("optional/client", BUILD/f"libs/afterglow-bliss-experiment-{BLISS_VERSION}.jar", "dev/afterglowbliss/Vault.class"),
         ("optional/client", BUILD/"libs/sable-ship-lights-1.21.1-1.0.2.jar", "shiplight.mixins.json")
     ]:
         with zipfile.ZipFile(file) as z:
@@ -35,11 +37,11 @@ def kit():
         entries.update({p.relative_to(ROOT).as_posix():p for p in files(ROOT/folder)})
     for name in ["example/pack.mcmeta","tools/live/bliss/BlissBridge.java"]:
         entries[name] = ROOT / name
-    sums = OUT / (RELEASE+"-orbit-files.sha256")
+    sums = OUT / (RELEASE+f"-bliss-{BLISS_VERSION}-files.sha256")
     sums.write_bytes("".join(sha256(f.read_bytes()).hexdigest()+"  "+n+"\n"
                        for n,f in sorted(entries.items())).encode())
     entries["SHA256SUMS.txt"] = sums
-    result = OUT / (RELEASE+"-orbit.zip")
+    result = OUT / (RELEASE+f"-bliss-{BLISS_VERSION}.zip")
     archive(result, entries)
     print(result.name, result.stat().st_size, sha256(result.read_bytes()).hexdigest())
 

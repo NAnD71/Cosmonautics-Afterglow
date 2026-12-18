@@ -1,6 +1,9 @@
 package dev.afterglowbliss;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.devce.rocketnautics.SkyDataHandler;
+import dev.devce.rocketnautics.client.DeepSpaceHandler;
+import dev.devce.rocketnautics.content.RocketDimensions;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.client.Minecraft;
@@ -44,6 +47,18 @@ public final class HullPass {
             }
         }
     }
+    private static boolean needsHullPass(Level world, double cameraY) {
+        var dimension=world.dimension();
+        if(dimension==RocketDimensions.DEEP_SPACE)return true;
+        if(BlissBridge.surface(dimension.location()) && cameraY>=650.)return true;
+
+        // SkyHandler draws its map and scrolling clouds even when the dimension
+        // keeps its own sky (e.g. Twilight Forest). Match its height and binding
+        // checks without switching that dimension to the Overworld Iris pipeline.
+        return cameraY+SkyDataHandler.getHeightOffsetForLevel(dimension)>1000.
+                && DeepSpaceHandler.shouldRenderPlanetBeneath(world);
+    }
+
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || !BlissBridge.active())return;
@@ -51,8 +66,7 @@ public final class HullPass {
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.level==null)return;
         var world=mc.level;
-        if(BlissBridge.surface(world.dimension().location()) ? mc.player.getY()<650 :
-                !world.dimension().location().toString().equals("rocketnautics:deep_space"))return;
+        if(!needsHullPass(world,e.getCamera().getPosition().y))return;
         var container=SubLevelContainer.getContainer(world);
         if(container==null)return;
         for(var sub:container.getAllSubLevels()){

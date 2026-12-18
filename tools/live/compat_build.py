@@ -7,7 +7,7 @@ import tempfile
 import zipfile
 
 root = Path(__file__).resolve().parent
-artifacts = {'bliss':'afterglow-bliss-experiment-0.2.12.jar',
+artifacts = {'bliss':'afterglow-bliss-experiment-0.2.13.jar',
              'shiplight':'sable-ship-lights-1.21.1-1.0.2.jar'}
 choice = sys.argv[2] if len(sys.argv)>2 else next(k for k in artifacts if (root/k).is_dir())
 jar = artifacts[choice]
