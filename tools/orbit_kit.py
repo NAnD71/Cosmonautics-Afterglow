@@ -31,7 +31,7 @@ def kit():
                         if z.read(src.relative_to(parts).as_posix()) != src.read_bytes():
                             raise ValueError(f"Outdated resource {src}")
         entries[f"{folder}/{file.name}"] = file
-    for folder in ["example/data", "compat/twilightforest", "src/main/resources/assets/afterglow/afterglow_sky"]:
+    for folder in ["example/data", "compat/twilightforest", "src/main/java", "src/main/resources/assets/afterglow/afterglow_sky"]:
         entries.update({p.relative_to(ROOT).as_posix():p for p in files(ROOT/folder)})
     for name in ["example/pack.mcmeta","tools/live/bliss/BlissBridge.java"]:
         entries[name] = ROOT / name
