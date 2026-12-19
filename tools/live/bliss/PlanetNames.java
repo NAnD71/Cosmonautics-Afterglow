@@ -43,15 +43,7 @@ public final class PlanetNames {
             if(!(p.radius()>0))continue;
             var center=orbit.getFrame().getStaticTransformTo(p.orekitFrame(),date).transformPosition(origin).negate();
             if(!(center.getNorm()>p.radius()))continue;
-            String name=p.linkedDimension()!=null?EntryBeacon.planetName(p.linkedDimension().key().location())
-                    :switch(p.frame().getName()){
-                        case "sol" -> "太阳";
-                        case "mars" -> "火星";
-                        case "gas_giant" -> "气态巨星";
-                        case "ice_world" -> "冰封星";
-                        default -> p.frame().getName();
-                    };
-            bodies.add(new Body(p,name,center,p.radius(),p.extras().star()));
+            bodies.add(new Body(p,NavText.name(p),center,p.radius(),p.extras().star()));
         }
         // Ray through the reticle. Compare front intersections, not distances to centers.
         var ray=inverse.transform(new Vector4f(0,0,0,1));
@@ -107,47 +99,82 @@ public final class PlanetNames {
     static boolean visible(GuiGraphics g,int x,int y){
         return clear(2.0*x/g.guiWidth()-1,1-2.0*y/g.guiHeight());
     }
-    static boolean room(GuiGraphics g,int x,int y,int pad){
-        return visible(g,x,y)&&visible(g,x-pad,y-5)&&visible(g,x+pad,y-5)
-                &&visible(g,x-pad,y+5)&&visible(g,x+pad,y+5);
+    /** Three diagonal samples cover a label box against full-height mullions and full-width transoms. */
+    static boolean room(GuiGraphics g,int x,int y,int padX,int padY){
+        return visible(g,x,y)&&visible(g,x-padX,y-padY)&&visible(g,x+padX,y+padY);
     }
-    static void draw(GuiGraphics g,boolean panel){
+    /** One label's occlusion verdict. Raycasts run at most every 100 ms, the shown state flips only
+     * after two samples in a row agree, and a label unseen for 0.5 s starts over. */
+    static final class Sight {
+        private boolean shown,raw;
+        private long next,seen;
+        boolean due(){
+            long now=System.nanoTime();
+            if(now-seen>500_000_000L)next=0;
+            seen=now;
+            return next==0 || now>=next;
+        }
+        boolean feed(boolean value){
+            if(next==0 || value==raw)shown=value;
+            raw=value;next=seen+100_000_000L;
+            return shown;
+        }
+        boolean shown(){return shown;}
+    }
+    static final Sight AIM=new Sight(),BEACON=new Sight(),BEACON_TAG=new Sight();
+    private static final java.util.HashMap<String,Sight> cards=new java.util.HashMap<>(),labels=new java.util.HashMap<>();
+    private static Sight sight(java.util.HashMap<String,Sight> map,String key){
+        if(map.size()>32){long now=System.nanoTime();map.values().removeIf(s->now-s.seen>500_000_000L);}
+        return map.computeIfAbsent(key,k->new Sight());
+    }
+    /** Lowest GUI row a label may reach: clear of the hotbar and the status bars, whose layers draw before ours. */
+    private static int floor(GuiGraphics g,int x0,int x1){
+        var gui=Minecraft.getInstance().gui;
+        int c=g.guiWidth()/2,keep=24;
+        if(x0<c+120 && x1>c-120)keep=Math.max(keep,Math.max(x0<c?gui.leftHeight:0,x1>c?gui.rightHeight:0));
+        return g.guiHeight()-keep;
+    }
+    private static final int[] placedX=new int[4],placedY=new int[4],placedPad=new int[4];
+    /** avoid is the navigation panel's box in GUI pixels, or null. */
+    static void draw(GuiGraphics g,int[] avoid){
         var font=Minecraft.getInstance().font;
         int width=g.guiWidth(),height=g.guiHeight();
-        int[] xs=new int[4],ys=new int[4],pads=new int[4];
+        int[] xs=placedX,ys=placedY,pads=placedPad;
         int drawn=0,checked=0;
-        String id=hit!=null && clear(0,0)?hit.planet.frame().getName():null;
+        String id=hit!=null && (AIM.due()?AIM.feed(clear(0,0)):AIM.shown())?hit.planet.frame().getName():null;
         if(!java.util.Objects.equals(tracking,id)){tracking=id;since=System.nanoTime();}
         if(id!=null && System.nanoTime()-since>=260_000_000L){
             var link=hit.planet.linkedDimension();
-            String kind=hit.star?"恒星":link!=null && link.allowedTransfer().allowToDimension()?"可再入":"观测";
+            String kind=NavText.tr(hit.star?"kind.star":link!=null && link.allowedTransfer().allowToDimension()?"kind.enterable":"kind.observe");
             String title=hit.name+"   /   "+kind;
-            String distance="距中心  "+String.format(java.util.Locale.ROOT,"%,d",Math.round(hit.center.getNorm()/1000))+" km";
+            String distance=NavText.tr("card.distance",NavText.km(hit.center.getNorm()));
             int left=width/2+16,top=height/2-32;
             int size=Math.min(width-left-4,Math.max(font.width(title),font.width(distance))+14);
-            if(size>48 && room(g,left+size/2,top+5,size/2) && room(g,left+size/2,top+21,size/2)){
+            Sight card=size>48?sight(cards,id):null;
+            if(card!=null && (card.due()?card.feed(room(g,left+size/2,top+13,size/2,11)):card.shown())){
                 focused=id;
                 g.fill(left,top,left+size,top+27,0xd713161b);
                 g.fill(left,top,left+2,top+27,0xfff5ed36);
-                AtlasType.add(font.plainSubstrByWidth(title,size-10),left+6,top+4,0xfff5ed36);
-                AtlasType.add(font.plainSubstrByWidth(distance,size-10),left+6,top+15,0xffeef1ef);
+                AtlasType.add(title,left+6,top+4,0xfff5ed36,size-10);
+                AtlasType.add(distance,left+6,top+15,0xffeef1ef,size-10);
             }
         }
         outer:for(var t:tags){
             if(focused!=null && (hit.name.equals(t.name) || (Math.abs(t.x)<.53 && Math.abs(t.y)<.32)))continue;
             if(drawn==4 || checked++>=8)break;
             int x=Math.round((1+t.x)*width/2),y=Math.round((1-t.y)*height/2);
-            String name=font.plainSubstrByWidth(t.name,Math.min(112,width/3));
-            int pad=(font.width(name)+1)/2+5;
+            int cap=Math.min(112,width/3);
+            int pad=(Math.min(font.width(t.name),cap)+1)/2+5;
             int cy=y<30?y+20:y-20;
-            if(x-pad<2 || x+pad>width-2 || cy+7>height-24 || cy<8
-                    || (panel && x-pad<width*.38 && cy<height*.34))continue;
+            if(x-pad<2 || x+pad>width-2 || cy+7>floor(g,x-pad,x+pad) || cy<8
+                    || (avoid!=null && avoid[2]>avoid[0] && x-pad<avoid[2]+4 && x+pad>avoid[0]-4 && cy-7<avoid[3]+4 && cy+6>avoid[1]-4))continue;
             for(int i=0;i<drawn;i++)if(Math.abs(xs[i]-x)<pads[i]+pad+4 && Math.abs(ys[i]-cy)<26)continue outer;
-            if(!visible(g,x,y) || !room(g,x,cy,pad))continue;
+            Sight tag=sight(labels,t.name);
+            if(!(tag.due()?tag.feed(visible(g,x,y) && room(g,x,cy,pad,5)):tag.shown()))continue;
             xs[drawn]=x;ys[drawn]=cy;pads[drawn++]=pad;
             g.fill(x-pad,cy-7,x+pad,cy+6,0xd718191e);
             g.fill(x-pad,cy-7,x-pad+2,cy+6,0xfff5ed36);
-            AtlasType.center(name,x,cy-4,0xfff5f6f2);
+            AtlasType.center(t.name,x,cy-4,0xfff5f6f2,cap);
             int stem=cy<y?cy+6:y+5;
             g.fill(x,stem,x+1,stem+9,0xbef5ed36);
         }

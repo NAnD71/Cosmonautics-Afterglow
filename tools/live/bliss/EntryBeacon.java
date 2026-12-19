@@ -10,7 +10,10 @@ import dev.devce.rocketnautics.content.orbit.universe.CubePlanet;
 import dev.devce.rocketnautics.shaded.hipparchus.geometry.euclidean.threed.Vector3D;
 import dev.devce.rocketnautics.shaded.orekit.time.AbsoluteDate;
 import dev.devce.rocketnautics.shaded.orekit.utils.TimeStampedPVCoordinates;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -18,6 +21,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
@@ -39,16 +43,16 @@ public final class EntryBeacon {
                 || keys.keySprint.isDown() || keys.keyAttack.isDown() || keys.keyUse.isDown();
     }
     private static int toggle(){
-        if(assist){disarm();return reply("信标辅助关闭");}
+        if(assist){disarm();return notice("msg.assist_off");}
         var mc=Minecraft.getInstance();
-        if(mark==null)return reply("请先设置地表信标");
+        if(mark==null)return reply("msg.need_beacon");
         if(!DeepSpaceHelper.isDeepSpace() || mc.player==null || !mc.player.isPassenger())
-            return reply("请在深空驾驶座启用辅助");
+            return reply("msg.need_seat");
         if(mc.getConnection()==null || !mc.getConnection().hasChannel(BeaconAssist.TYPE))
-            return reply("服务器未安装信标辅助补丁");
+            return reply("msg.no_server");
         seat=mc.player.getVehicle().getUUID();
         hidden=false;assist=true;
-        return reply("信标辅助待命 · 同星球偏差 2048 格内修正 · 移动键接管");
+        return notice("msg.assist_on");
     }
     @SubscribeEvent public static void key(InputEvent.Key e){
         if(!assist || e.getAction()!=1 || Minecraft.getInstance().screen!=null)return;
@@ -58,7 +62,7 @@ public final class EntryBeacon {
                 || keys.keyLeft.matches(key,scan) || keys.keyRight.matches(key,scan)
                 || keys.keyJump.matches(key,scan) || keys.keyShift.matches(key,scan)
                 || keys.keySprint.matches(key,scan) || (key>=262 && key<=265)){
-            disarm();reply("手动接管");
+            disarm();notice("msg.manual");
         }
     }
     @SubscribeEvent public static void pilot(ClientTickEvent.Post e){
@@ -92,22 +96,25 @@ public final class EntryBeacon {
         e.getDispatcher().register(Commands.literal("agmark")
             .then(Commands.literal("map").executes(c->{PlanetAtlas.request();return 1;}))
             .then(Commands.literal("assist").executes(c->toggle()))
-            .then(Commands.literal("names").executes(c->{names=!names;return reply(names?"星球名称开启":"星球名称关闭");}))
+            .then(Commands.literal("names").executes(c->{names=!names;return notice(names?"msg.names_on":"msg.names_off");}))
             .then(Commands.literal("here").executes(c->{
                 var p=location();
-                return p==null?reply("等待轨道同步或进入有地表的维度"):set(p);
+                return p==null?reply("msg.here_waiting"):set(p);
             }))
-            .then(Commands.literal("clear").executes(c->{disarm();mark=null;return reply("信标已清除");}))
-            .then(Commands.literal("hud").executes(c->{disarm();hidden=!hidden;return reply(hidden?"导航已关闭":"导航已开启");}))
+            .then(Commands.literal("clear").executes(c->{disarm();mark=null;return reply("msg.cleared");}))
+            .then(Commands.literal("hud").executes(c->{disarm();hidden=!hidden;return notice(hidden?"msg.hud_off":"msg.hud_on");}))
             .then(Commands.literal("survey").then(Commands.argument("radius",integer(32,2000000))
                 .executes(c->survey(getInteger(c,"radius")))))
             .then(Commands.argument("dimension",id()).then(Commands.argument("x",integer(-29999984,29999984))
                 .then(Commands.argument("z",integer(-29999984,29999984)).executes(c->
                     set(new Fix(getId(c,"dimension"),getInteger(c,"x"),getInteger(c,"z"))))))));
     }
-    private static int reply(String message){
+    /** Results stay in chat. Toggles are transient states and go to the action bar. */
+    private static int reply(String key,Object... args){return say(false,key,args);}
+    private static int notice(String key,Object... args){return say(true,key,args);}
+    private static int say(boolean bar,String key,Object... args){
         var p=Minecraft.getInstance().player;
-        if(p!=null)p.displayClientMessage(Component.literal("✦ "+message),false);
+        if(p!=null)p.displayClientMessage(Component.literal("✦ ").append(NavText.message(key,args)),bar);
         return 1;
     }
     private static Fix location(){
@@ -132,22 +139,22 @@ public final class EntryBeacon {
     }
     private static int set(Fix f){
         var p=body(f.world);
-        if(p==null)return reply("没有可再入的星球  "+f.world);
-        if(inverse(f,p,new Point(0,0,1))==null)return reply("该坐标超出可再入范围");
+        if(p==null)return reply("msg.no_planet",f.world.toString());
+        if(inverse(f,p,new Point(0,0,1))==null)return reply("msg.out_of_range");
         disarm();mark=f;hidden=false;
-        return reply("地表信标  "+mark.label());
+        return reply("msg.beacon",mark.label());
     }
     private static int survey(int radius){
         var f=location();
-        if(f==null)return reply("等待有效轨道投影");
+        if(f==null)return reply("msg.survey_waiting");
         var p=body(f.world);
-        if(p==null)return reply("该维度不可再入");
+        if(p==null)return reply("msg.survey_no_entry");
         for(int i=0;i<32;i++){
             double a=Math.random()*2*Math.PI,r=radius*Math.sqrt(.0625+.9375*Math.random());
             var offset=new Fix(f.world,f.x+(int)(Math.cos(a)*r),f.z+(int)(Math.sin(a)*r));
             if(inverse(offset,p,new Point(0,0,1))!=null)return set(offset);
         }
-        return reply("没有可用坐标，请减小探索半径");
+        return reply("msg.survey_none");
     }
     private static Point fixed(CubePlanet p,AbsoluteDate date,Vector3D pos){
         var v=p.getRotationAtTime(date).applyInverseTo(pos);
@@ -204,76 +211,86 @@ public final class EntryBeacon {
             PlanetNames.project(e,date,names);
             if(mark==null || vicinity==null)return;
             var planet=body(mark.world);
-            if(planet==null){state="未同步";return;}
+            if(planet==null){state="unsynced";return;}
             var orbit=DeepSpaceHandler.getReceivedPosition();
             var eye=orbit.getFrame().getStaticTransformTo(planet.orekitFrame(),date).transformPosition(orbit.getPosition(date));
             Point local=fixed(planet,date,eye);
             var target=inverse(mark,planet,local);
-            if(target==null){state="超界";return;}
+            if(target==null){state="out_of_bounds";return;}
             boolean sphere=DeepSpaceHelper.isSphereShape();
             double radius=planet.radius();
             var ground=target.times(radius/(sphere?target.norm():target.major()));
-            if(!EntryGeometry.visible(ground,local,radius,sphere)){state="地平线下";return;}
+            if(!EntryGeometry.visible(ground,local,radius,sphere)){state="below_horizon";return;}
             var ray=global(planet,date,ground).subtract(eye).normalize();
             var v=new Vector4f((float)ray.getX(),(float)ray.getY(),(float)ray.getZ(),0);
             v.rotate(new Quaternionf(e.getCamera().rotation()).conjugate());
             e.getProjectionMatrix().transform(v);
-            if(v.w<=0){state="身后";return;}
+            if(v.w<=0){state="behind";return;}
             sx=v.x/v.w;sy=v.y/v.w;
             if(Math.abs(sx)>.94f || Math.abs(sy)>.88f){
-                state=Math.abs(sx)>Math.abs(sy)?(sx>0?"右方":"左方"):(sy>0?"上方":"下方");
-            }else state=PlanetNames.clear(sx,sy)?"可见":"被遮挡";
+                state=Math.abs(sx)>Math.abs(sy)?(sx>0?"right":"left"):(sy>0?"up":"down");
+            }else{
+                var seen=PlanetNames.BEACON;
+                state=(seen.due()?seen.feed(PlanetNames.clear(sx,sy)):seen.shown())?"visible":"blocked";
+            }
         }catch(RuntimeException|LinkageError problem){
-            PlanetNames.reset();state="等待同步";vicinity=null;estimate=null;
+            PlanetNames.reset();state="waiting";vicinity=null;estimate=null;
             if(!warned)LogUtils.getLogger().warn("Afterglow beacon awaiting orbital data",problem);
             warned=true;
         }
     }
-    static String planetName(ResourceLocation id){
-        return switch(id.toString()){
-            case "minecraft:overworld" -> "主世界";
-            case "afterglow:verdigris" -> "铜锈庭";
-            case "afterglow:cinnabar" -> "朱砂";
-            case "twilightforest:twilight_forest" -> "暮林星";
-            case "rocketnautics:moon" -> "月球";
-            default -> id.getPath();
-        };
+    /** "X Z" of the position /agmark here would mark, when it lies in world. */
+    static String here(ResourceLocation world){
+        var f=location();
+        return f!=null && f.world.equals(world)?f.x+" "+f.z:null;
     }
-    private static String signed(int n){return n>0?"+"+n:Integer.toString(n);}
-    @SubscribeEvent public static void hud(RenderGuiEvent.Post e){try{drawHud(e);}finally{AtlasType.paint(e.getGuiGraphics());}}
-    private static void drawHud(RenderGuiEvent.Post e){
+    private static final int[] fallback=new int[4];
+    // Below the action bar, titles and chat, so those stay readable over the labels.
+    @SubscribeEvent public static void layers(RegisterGuiLayersEvent e){
+        e.registerBelow(VanillaGuiLayers.OVERLAY_MESSAGE,ResourceLocation.fromNamespaceAndPath("afterglow_bliss","navigation"),EntryBeacon::hud);
+    }
+    private static void hud(GuiGraphics g,DeltaTracker delta){try{drawHud(g);}finally{AtlasType.paint(g);}}
+    private static void drawHud(GuiGraphics g){
         var mc=Minecraft.getInstance();
-        if(hidden || mc.options.hideGui || mc.player==null || mc.screen!=null || mc.getDebugOverlay().showDebugScreen()){NavigationPanel.hide();return;}
+        // Chat keeps the navigation in view. Other screens, F1 and F3 hide it.
+        if(hidden || mc.options.hideGui || mc.player==null || (mc.screen!=null && !(mc.screen instanceof ChatScreen))
+                || mc.getDebugOverlay().showDebugScreen()){NavigationPanel.hide();return;}
         boolean space=DeepSpaceHelper.isDeepSpace();
-        var g=e.getGuiGraphics();
         boolean active=space && vicinity!=null && estimate!=null && System.nanoTime()-stamp<=300_000_000L;
-        if(space && names)PlanetNames.draw(g,active);
-        if(!active){NavigationPanel.dismiss();return;}
+        if(!active){
+            NavigationPanel.dismiss();
+            if(space && names)PlanetNames.draw(g,null);
+            return;
+        }
         var f=estimate;
         boolean follow=mark!=null && mark.world.equals(f.world);
 
         var font=mc.font;
-        String miss=follow?"水平偏差 "+Math.round(Math.hypot(mark.x-f.x,mark.z-f.z))+" 格":"";
-        String prefix=assist?"辅助待命":"信标";
-        if(assist && follow && BeaconCourse.captures(mark.x-f.x,mark.z-f.z))prefix="辅助范围内";
-        String mode=near?"预计再入":"径向投影";
-        String one=mode+"  "+f.label();
-        String two=mark==null?"":prefix+"  "+mark.label()+"   "+state;
-        String three=follow?"偏差   ΔX "+(mark.x-f.x)+"   ΔZ "+(mark.z-f.z):"";
+        String miss=follow?NavText.tr("hud.miss",NavText.blocks(Math.round(Math.hypot(mark.x-f.x,mark.z-f.z)))):"";
+        String prefix=NavText.tr(assist?"hud.assist":"hud.beacon");
+        if(assist && follow && BeaconCourse.captures(mark.x-f.x,mark.z-f.z))prefix=NavText.tr("hud.capture");
+        var mode=near?NavigationPanel.Mode.APPROACH:NavigationPanel.Mode.NORMAL;
+        String where=state.isEmpty()?"":NavText.tr("state."+state);
+        String one=mode.text()+"  "+f.label();
+        String two=mark==null?"":prefix+"  "+mark.label()+"   "+where;
+        String three=follow?NavText.tr("hud.offset_compact",NavText.signed(mark.x-f.x),NavText.signed(mark.z-f.z)):"";
         String destination=mark==null?"":"X "+mark.x+"    Z "+mark.z;
-        String offset=follow?"偏差    ΔX "+signed(mark.x-f.x)+"     ΔZ "+signed(mark.z-f.z):
-                mark==null?"":"目标星球   "+planetName(mark.world);
-        boolean web=NavigationPanel.show(mode,planetName(f.world),Integer.toString(f.x),Integer.toString(f.z),
-                prefix+"  "+state,destination,offset);
+        String offset=follow?NavText.tr("hud.offset",NavText.signed(mark.x-f.x),NavText.signed(mark.z-f.z)):
+                mark==null?"":NavText.tr("hud.target",NavText.name(mark.world));
+        boolean web=NavigationPanel.show(mode,NavText.name(f.world),Integer.toString(f.x),Integer.toString(f.z),
+                prefix+"  "+where,destination,offset);
+        int w=web?0:Math.max(font.width(one),Math.max(font.width(two),font.width(three)))+14;
+        int bottom=23+(two.isEmpty()?0:12)+(follow?12:0);
+        if(!web){fallback[0]=7;fallback[1]=7;fallback[2]=w+7;fallback[3]=bottom;}
+        if(names)PlanetNames.draw(g,web?NavigationPanel.box:fallback);
         if(!web){
-            int w=Math.max(font.width(one),Math.max(font.width(two),font.width(three)))+14;
-            g.fill(7,7,w+7,23+(two.isEmpty()?0:12)+(follow?12:0),0xe3191b20);
+            g.fill(7,7,w+7,bottom,0xe3191b20);
             g.fill(7,7,9,23,SIGNAL);
             g.drawString(font,one,14,11,0xffeefaff);
             if(!two.isEmpty())g.drawString(font,two,14,23,SIGNAL);
             if(follow)g.drawString(font,three,14,35,0xfffafbf8);
         }
-        if(mark==null || !"可见".equals(state))return;
+        if(mark==null || !"visible".equals(state))return;
         int x=Math.round((sx+1)*g.guiWidth()/2),y=Math.round((1-sy)*g.guiHeight()/2);
 
         // Flip the leader at the top edge. Keep the label clear of the diamond.
@@ -290,15 +307,15 @@ public final class EntryBeacon {
             g.fill(x-a-1,y+i,x-a+1,y+i+1,SIGNAL);
             g.fill(x+a,y+i,x+a+2,y+i+1,SIGNAL);
         }
-        String label=follow?miss:planetName(mark.world)+"  X "+mark.x+"  Z "+mark.z;
+        String label=follow?miss:NavText.name(mark.world)+"  X "+mark.x+"  Z "+mark.z;
         int width=g.guiWidth();
         if(width<32 || g.guiHeight()<46)return;
-        if(font.width(label)>width-12)label=font.plainSubstrByWidth(label,width-12);
-        int pad=(font.width(label)+1)/2+4;
+        int pad=(Math.min(font.width(label),width-12)+1)/2+4;
         int cx=Math.clamp(x,pad,width-pad),ty=below?y+18:y-30;
-        if(!PlanetNames.room(g,cx,ty+6,pad))return;
+        var tag=PlanetNames.BEACON_TAG;
+        if(!(tag.due()?tag.feed(PlanetNames.room(g,cx,ty+6,pad,5)):tag.shown()))return;
         g.fill(cx-pad,ty,cx+pad,ty+13,0xe614161a);
         g.fill(cx-pad,ty,cx-pad+2,ty+13,SIGNAL);
-        AtlasType.center(label,cx,ty+3,0xfffafbf8);
+        AtlasType.center(label,cx,ty+3,0xfffafbf8,width-12);
     }
 }
