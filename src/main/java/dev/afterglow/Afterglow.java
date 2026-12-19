@@ -17,5 +17,6 @@ public final class Afterglow {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener((AddReloadListenerEvent e) -> e.addListener(new BossCatalog()));
         bus.register(new Encounters());
+        if(dist==Dist.DEDICATED_SERVER && ModList.get().isLoaded("vss"))bus.register(new TerrainWarmup());
     }
 }

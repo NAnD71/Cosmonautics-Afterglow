@@ -1,6 +1,7 @@
 package dev.afterglowbliss;
 
 import dev.afterglow.flight.BeaconAssist;
+import dev.afterglow.flight.SurfaceRegion;
 import dev.afterglow.flight.BeaconCourse;
 import com.mojang.logging.LogUtils;
 import dev.afterglowbliss.EntryGeometry.Point;
@@ -34,7 +35,7 @@ public final class EntryBeacon {
     private static boolean assist,names=true;
     private static ResourceLocation vicinity;
     private static java.util.UUID seat;
-    private static long stamp;
+    private static long stamp,lastApproach;
     private static void disarm(){assist=false;seat=null;}
     private static boolean manual(Minecraft mc){
         var keys=mc.options;
@@ -51,7 +52,7 @@ public final class EntryBeacon {
         if(mc.getConnection()==null || !mc.getConnection().hasChannel(BeaconAssist.TYPE))
             return reply("msg.no_server");
         seat=mc.player.getVehicle().getUUID();
-        hidden=false;assist=true;
+        hidden=false;assist=true;lastApproach=0;BeaconAssist.ended=null;
         return notice("msg.assist_on");
     }
     @SubscribeEvent public static void key(InputEvent.Key e){
@@ -70,6 +71,17 @@ public final class EntryBeacon {
         if(!assist)return;
         var mc=Minecraft.getInstance();
         var p=mc.player;
+        if(seat.equals(BeaconAssist.ended) || manual(mc) || !mc.isWindowActive()){disarm();return;}
+        long now=System.nanoTime();
+        if(lastApproach!=0 && now-lastApproach<5_000_000_000L && mark!=null){
+            if(p==null || !p.isPassenger())return;
+            if(p.level().dimension().location().equals(mark.world) && !DeepSpaceHelper.isDeepSpace()
+                    && seat.equals(p.getVehicle().getUUID()) && p.isAlive()){
+                lastApproach=now;
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BeaconAssist(mark.world,mark.x,mark.z));
+                return;
+            }
+        }
         if(p==null || !p.isAlive() || !p.isPassenger() || !seat.equals(p.getVehicle().getUUID())
                 || mark==null || hidden || !DeepSpaceHelper.isDeepSpace() || !mc.isWindowActive()
                 || manual(mc) || !DeepSpaceHandler.hasReceivedPosition()){
@@ -78,12 +90,14 @@ public final class EntryBeacon {
         if(mc.screen!=null || p.tickCount%2!=0 || !mark.world.equals(vicinity) || estimate==null
                 || !estimate.world.equals(mark.world) || System.nanoTime()-stamp>300_000_000L
                 || !BeaconCourse.captures(mark.x-estimate.x,mark.z-estimate.z))return;
+        if(near)lastApproach=now;
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BeaconAssist(mark.world,mark.x,mark.z));
     }
     private record Fix(ResourceLocation world,int x,int z){
-        String label(){return world.getPath()+"   X "+x+"   Z "+z;}
+        String label(){return world.getPath()+" "+SurfaceRegion.label(x,z)+"  X "+x+"   Z "+z;}
     }
     private static Fix mark,estimate;
+    private static double rawX,rawZ;
     private static boolean hidden,near,warned;
     private static long refresh;
     private static String state="";
@@ -134,7 +148,12 @@ public final class EntryBeacon {
         var border=Minecraft.getInstance().level.getWorldBorder();
         if(!border.isWithinBounds(f.x+.5,f.z+.5))return null;
         double k=2*p.radius()/border.getSize();
-        return EntryGeometry.target((f.x+.5-border.getCenterX())*k,(f.z+.5-border.getCenterZ())*k,
+        double x=f.x+.5,z=f.z+.5;
+        if(assist && f.equals(mark) && DeepSpaceHelper.isDeepSpace()){
+            x=SurfaceRegion.project(x,(int)Math.floor(rawX));
+            z=SurfaceRegion.project(z,(int)Math.floor(rawZ));
+        }
+        return EntryGeometry.target((x-border.getCenterX())*k,(z-border.getCenterZ())*k,
                 p.radius(),p.linkedDimension().transitionHeight(),DeepSpaceHelper.isSphereShape(),eye);
     }
     private static int set(Fix f){
@@ -163,6 +182,7 @@ public final class EntryBeacon {
     private static Vector3D global(CubePlanet p,AbsoluteDate date,Point pos){
         return p.getRotationAtTime(date).applyTo(new Vector3D(pos.x(),pos.y(),pos.z()));
     }
+    private static String instruments="";
     private static void forecast(AbsoluteDate now){
         estimate=null;
         var previous=vicinity;vicinity=null;
@@ -172,14 +192,23 @@ public final class EntryBeacon {
             if(link==null || !link.allowedTransfer().allowToDimension() || p.orekitFrame()!=orbit.getFrame())continue;
             double h=link.transitionHeight(),r=p.radius(),step=orbit.getTimescale()*.05;
             boolean sphere=DeepSpaceHelper.isSphereShape();
-            int tick=EntryGeometry.forecast(orbit.getTimescale(),i->{
+            int tick=EntryGeometry.forecast(orbit.getTimescale(),assist && mark!=null && mark.world.equals(link.key().location()),i->{
                 var date=now.shiftedBy(i*step);
                 return EntryGeometry.height(fixed(p,date,orbit.getPosition(date)),r,sphere)-h;
             });
             near=tick>=0;
             double clearance=EntryGeometry.height(fixed(p,now,orbit.getPosition(now)),r,sphere)-h;
             if(BeaconCourse.inRange(clearance,r,link.key().location().equals(previous)))
+            {
                 vicinity=link.key().location();
+                var start=fixed(p,now,orbit.getPosition(now));
+                var next=now.shiftedBy(.25);
+                var end=fixed(p,next,orbit.getPosition(next));
+                double speed=4*Math.hypot(Math.hypot(end.x()-start.x(),end.z()-start.z()),end.y()-start.y());
+                int yaw=Math.floorMod(Math.round(net.minecraft.client.Minecraft.getInstance().player.getYRot())+180,360);
+                instruments=String.format(java.util.Locale.ROOT,"H %.1f km   V %.0f m/s   视向 %03d°",(clearance+h)/1000,speed,yaw)
+                    +(near?String.format(java.util.Locale.ROOT,"   T−%.1fs",tick/20.0):"");
+            }
             stamp=System.nanoTime();
             var date=near?now.shiftedBy(tick*step):now;
             var pv=orbit.getPVCoords(date);
@@ -191,6 +220,11 @@ public final class EntryBeacon {
             // independent dimension borders can produce a different projection.
             var level=Minecraft.getInstance().level;
             var dest=DeepSpaceHelper.globalPositionToLocalPositionAndRotation(pv,p,level).left();
+            rawX=dest.x;rawZ=dest.z;
+            if(assist && mark!=null && mark.world.equals(link.key().location())){
+                double x=SurfaceRegion.project(dest.x,mark.x),z=SurfaceRegion.project(dest.z,mark.z);
+                if(BeaconCourse.captures(mark.x+.5-x,mark.z+.5-z)){dest.x=x;dest.z=z;}
+            }
             if(Double.isFinite(dest.x) && Double.isFinite(dest.z) && level.getWorldBorder().isWithinBounds(dest.x,dest.z))
                 estimate=new Fix(link.key().location(),(int)Math.floor(dest.x),(int)Math.floor(dest.z));
             return;
@@ -274,21 +308,23 @@ public final class EntryBeacon {
         String one=mode.text()+"  "+f.label();
         String two=mark==null?"":prefix+"  "+mark.label()+"   "+where;
         String three=follow?NavText.tr("hud.offset_compact",NavText.signed(mark.x-f.x),NavText.signed(mark.z-f.z)):"";
-        String destination=mark==null?"":"X "+mark.x+"    Z "+mark.z;
+        String destination=mark==null?"":SurfaceRegion.label(mark.x,mark.z)+" X "+mark.x+"    Z "+mark.z;
         String offset=follow?NavText.tr("hud.offset",NavText.signed(mark.x-f.x),NavText.signed(mark.z-f.z)):
                 mark==null?"":NavText.tr("hud.target",NavText.name(mark.world));
-        boolean web=NavigationPanel.show(mode,NavText.name(f.world),Integer.toString(f.x),Integer.toString(f.z),
-                prefix+"  "+where,destination,offset);
+        boolean web=NavigationPanel.show(mode,NavText.name(f.world)+" "+SurfaceRegion.label(f.x,f.z),Integer.toString(f.x),Integer.toString(f.z),
+                prefix+"  "+where,destination,offset,instruments);
         int w=web?0:Math.max(font.width(one),Math.max(font.width(two),font.width(three)))+14;
         int bottom=23+(two.isEmpty()?0:12)+(follow?12:0);
-        if(!web){fallback[0]=7;fallback[1]=7;fallback[2]=w+7;fallback[3]=bottom;}
+        int panelX=Math.max(4,g.guiWidth()-w-Math.max(7,g.guiWidth()/50));
+        int panelY=Math.max(26,Math.round(g.guiHeight()*.14f));
+        if(!web){fallback[0]=panelX;fallback[1]=panelY;fallback[2]=panelX+w;fallback[3]=panelY+bottom-7;}
         if(names)PlanetNames.draw(g,web?NavigationPanel.box:fallback);
         if(!web){
-            g.fill(7,7,w+7,bottom,0xe3191b20);
-            g.fill(7,7,9,23,SIGNAL);
-            g.drawString(font,one,14,11,0xffeefaff);
-            if(!two.isEmpty())g.drawString(font,two,14,23,SIGNAL);
-            if(follow)g.drawString(font,three,14,35,0xfffafbf8);
+            g.fill(panelX,panelY,panelX+w,panelY+bottom-7,0xe3191b20);
+            g.fill(panelX,panelY,panelX+2,panelY+16,SIGNAL);
+            g.drawString(font,one,panelX+7,panelY+4,0xffeefaff);
+            if(!two.isEmpty())g.drawString(font,two,panelX+7,panelY+16,SIGNAL);
+            if(follow)g.drawString(font,three,panelX+7,panelY+28,0xfffafbf8);
         }
         if(mark==null || !"visible".equals(state))return;
         int x=Math.round((sx+1)*g.guiWidth()/2),y=Math.round((1-sy)*g.guiHeight()/2);

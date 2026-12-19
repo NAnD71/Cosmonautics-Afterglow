@@ -72,6 +72,7 @@ public final class ApproachPreloader {
                 orbit.getLocalUniverseTicks() + (long) step * orbit.getTimescale());
         var destination = DeepSpaceHelper.globalPositionToLocalPositionAndRotation(
                 orbit.getPVCoords(arrival), planet, target);
+        RegionRoute.apply(instance,target,destination.left(),false);
         // SpaceTransitionHandler adds the rotated offset of each passenger to the
         // instance origin. Center the single bounded request on an actual passenger.
         var offset = passenger.position().subtract(instance.boundingBox().getCenter());

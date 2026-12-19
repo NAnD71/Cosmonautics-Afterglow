@@ -32,6 +32,9 @@ public final class EntryGeometryTest {
         check(EntryGeometry.forecast(1,t->10-t)==10);
         check(EntryGeometry.forecast(1,t->0.5-t)==0);
         check(EntryGeometry.forecast(1,t->60-t)==-1);
+        check(EntryGeometry.forecast(1,true,t->239.5-t)==239);
+        check(EntryGeometry.forecast(1,true,t->320-t)==-1);
+        check(EntryGeometry.forecast(2,true,t->90-t)==-1);
         check(EntryGeometry.forecast(0,t->1-t)==-1);
         check(EntryGeometry.forecast(60,t->5-t)==-1);
         System.out.println("12288 inverse projections, visibility, invalid corners and approach timing OK");

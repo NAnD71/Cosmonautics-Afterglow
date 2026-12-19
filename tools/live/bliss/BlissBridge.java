@@ -40,6 +40,15 @@ public final class BlissBridge {
         return supported(UNSTABLE) && UNSTABLE.equals(net.irisshaders.iris.Iris.getCurrentPackName())
                 && net.neoforged.fml.ModList.get().isLoaded("voxy");
     }
+    public static float ascent(){
+        var mc=net.minecraft.client.Minecraft.getInstance();
+        if(mc.level==null || mc.level.dimension()!=net.minecraft.world.level.Level.OVERWORLD
+                || mc.player==null || !mc.player.isPassenger())return 0;
+        float day=Math.clamp(
+            (float)Math.cos(mc.level.getSunAngle(1f))*2f+.15f,0f,1f);
+        float t=(float)Math.clamp((mc.gameRenderer.getMainCamera().getPosition().y-4100.)/13900.,0.,1.);
+        return day*t*t*(3-2*t);
+    }
     static float orbitProgress(boolean earth, double cameraY) {
         return (float) Math.clamp(earth ? (cameraY-4200.)/8000. : (cameraY-1400.)/3800., 0., 1.);
     }

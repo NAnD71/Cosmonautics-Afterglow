@@ -45,10 +45,13 @@ final class EntryGeometry {
     }
     // The server tests the next propagated point and transfers the PREVIOUS state.
     static int forecast(int speed,java.util.function.IntToDoubleFunction clearance){
+        return forecast(speed,false,clearance);
+    }
+    static int forecast(int speed,boolean guided,java.util.function.IntToDoubleFunction clearance){
         if(speed<1 || speed>60 || !(clearance.applyAsDouble(0)>=0))return -1;
-        int end=Math.min(60,240/speed);
-        for(int lo=0;lo<end;lo+=5){
-            int hi=Math.min(end,lo+5);
+        int end=guided && speed==1?320:Math.min(60,240/speed);
+        for(int lo=0;lo<end;lo+=lo<60?5:20){
+            int hi=Math.min(end,lo+(lo<60?5:20));
             if(clearance.applyAsDouble(hi)<0){
                 while(hi-lo>1){
                     int mid=(lo+hi)>>>1;

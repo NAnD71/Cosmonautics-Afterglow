@@ -28,6 +28,23 @@ public final class PlanetNames {
     private static Body hit;
     private static String tracking,focused;
     private static long since;
+    /** North-up X/Z bearings in the same inertial frame as the sky renderer.
+     * Data only: the optional HUD never needs to load Orekit types. */
+    public static double[][] radarContacts(){
+        if(!DeepSpaceHandler.hasReceivedPosition())return new double[0][];
+        var date=DeepSpaceHandler.getRenderDate(0f);
+        var orbit=DeepSpaceHandler.getReceivedPosition();
+        var origin=orbit.getPosition(date);
+        var result=new ArrayList<double[]>();
+        for(var p:DeepSpaceHandler.getUniverse().getPlanets()){
+            if(!(p.radius()>0))continue;
+            var v=orbit.getFrame().getStaticTransformTo(p.orekitFrame(),date).transformPosition(origin).negate();
+            if(!(v.getNorm()>p.radius()))continue;
+            result.add(new double[]{v.getX(),v.getY(),v.getZ(),p.radius(),p.extras().star()?1:0,
+                p.linkedDimension()!=null?1:0,NavText.name(p).equals(focused)?1:0});
+        }
+        return result.toArray(double[][]::new);
+    }
     static String focus(){return focused;}
     static void reset(){tags.clear();eye=null;hit=null;focused=null;}
     static void project(RenderLevelStageEvent event,AbsoluteDate date,boolean names){

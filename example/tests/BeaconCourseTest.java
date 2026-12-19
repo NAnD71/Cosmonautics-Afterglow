@@ -3,6 +3,9 @@ package dev.afterglow.flight;
 public final class BeaconCourseTest {
     public static void main(String[] args) {
         if(!BeaconCourseTest.class.desiredAssertionStatus())throw new AssertionError("use -ea");
+        assert ApproachWindow.lastOutsideTick(1,100,t->339.5-t)==-1;
+        assert ApproachWindow.lastOutsideTick(1,100,320,t->339.5-t)==239;
+        assert ApproachWindow.lastOutsideTick(1,100,320,t->420-t)==-1;
         assert BeaconCourse.inRange(84000,840000,false);
         assert !BeaconCourse.inRange(84001,840000,false);
         assert BeaconCourse.inRange(104000,840000,true);

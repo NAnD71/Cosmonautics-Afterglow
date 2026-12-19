@@ -17,6 +17,9 @@ abstract class CloudUniform {
     private static void afterglow$uniform(UniformHolder uniforms,FrameUpdateNotifier frame,PackDirectives directives,CallbackInfo ci){
         if(BlissBridge.ENABLED)uniforms.uniform1f(UniformUpdateFrequency.PER_FRAME,"afterglowCloudOpacity",
             (net.irisshaders.iris.gl.uniform.FloatSupplier)BlissBridge::cloudOpacity);
+        if(BlissBridge.supported(BlissBridge.UNSTABLE))
+            uniforms.uniform1f(UniformUpdateFrequency.PER_FRAME,"afterglowAscent",
+                (net.irisshaders.iris.gl.uniform.FloatSupplier)BlissBridge::ascent);
         if(BlissBridge.supported(BlissBridge.UNBOUND)){
             uniforms.uniform4f(UniformUpdateFrequency.PER_FRAME,"afterglowSun",dev.afterglowbliss.OrbitalLight::sun);
             uniforms.uniform4f(UniformUpdateFrequency.PER_FRAME,"afterglowBounce",dev.afterglowbliss.OrbitalLight::bounce);

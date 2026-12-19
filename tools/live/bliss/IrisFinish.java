@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(targets="net.irisshaders.iris.pipeline.IrisRenderingPipeline",remap=false)
 abstract class IrisFinish {
+    @Inject(method="destroy",at=@At("HEAD"),require=0)
+    private void afterglow$release(CallbackInfo ci){dev.afterglowbliss.OrbitLod.release();}
     @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final
     private net.irisshaders.iris.targets.RenderTargets renderTargets;
     @Inject(method="beginLevelRendering()V",at=@At("HEAD"))

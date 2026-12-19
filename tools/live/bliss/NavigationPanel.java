@@ -27,7 +27,7 @@ public final class NavigationPanel {
         String text(){return NavText.tr("mode."+css);}
     }
     private static final String PATH="afterglow/flight.html";
-    private static final String[] IDS={"mode","world","x","z","bearing","target","delta"};
+    private static final String[] IDS={"mode","world","x","z","bearing","target","delta","telemetry"};
     private static final Object[] nodes=new Object[IDS.length];
     private static final String[] last=new String[IDS.length];
     /** The panel's box in GUI pixels from the last committed layout. Empty while hidden. */
@@ -64,7 +64,7 @@ public final class NavigationPanel {
     /** (Re)read the nodes. AUI's reload rebuilds the DOM from the template, so the panel starts hidden. */
     private static void attach() throws ReflectiveOperationException {
         panel=node("flight");details=node("lock");
-        for(int i=0;i<IDS.length;i++)nodes[i]=node(IDS[i]);
+        for(int i=0;i<IDS.length;i++)nodes[i]=i==7?find.invoke(document,IDS[i]):node(IDS[i]);
         Arrays.fill(last,null);Arrays.fill(box,0);shownMode=null;visible=marked=false;exitAt=next=0;
         generation=(long)refreshed.invoke(document);
     }
@@ -116,7 +116,7 @@ public final class NavigationPanel {
         if(mc.level==null || (mc.screen!=null && !(mc.screen instanceof ChatScreen)) || mc.options.hideGui
                 || mc.getDebugOverlay().showDebugScreen())hide();
     }
-    static boolean show(Mode mode,String world,String x,String z,String bearing,String target,String delta){
+    static boolean show(Mode mode,String world,String x,String z,String bearing,String target,String delta,String instruments){
         if(disabled || !ModList.get().isLoaded("apricityui"))return false;
         long now=System.nanoTime();
         if(exitAt!=0){visible=false;exitAt=0;}
@@ -142,8 +142,8 @@ public final class NavigationPanel {
                 marked=hasTarget;changed=true;
             }
             if(mode!=shownMode){css.invoke(nodes[0],mode.css);shownMode=mode;changed=true;}
-            String[] values={mode.text(),world,x,z,bearing,target,delta};
-            for(int i=0;i<values.length;i++)if(!values[i].equals(last[i])){
+            String[] values={mode.text(),world,x,z,bearing,target,delta,instruments};
+            for(int i=0;i<values.length;i++)if(nodes[i]!=null && !values[i].equals(last[i])){
                 text.invoke(nodes[i],values[i]);last[i]=values[i];changed=true;
             }
             if(changed)dirty.invoke(document,7);

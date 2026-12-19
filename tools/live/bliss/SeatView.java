@@ -36,6 +36,11 @@ public final class SeatView {
         var player=Minecraft.getInstance().player;
         return player!=null && player.getVehicle()!=null && seat.equals(player.getVehicle().getUUID());
     }
+    private static long crossingAt;
+    private static java.lang.ref.WeakReference<Object> connection=new java.lang.ref.WeakReference<>(null);
+    public static boolean crossing(Object current){
+        return current!=null && connection.get()==current && Util.getMillis()-crossingAt<900;
+    }
     public static void begin(){
         if(!RenderSystem.isOnRenderThread() || last==null || !BlissBridge.active())return;
         var mc=Minecraft.getInstance();
@@ -44,6 +49,8 @@ public final class SeatView {
                 !mc.player.getVehicle().getUUID().equals(seat)))return;
         restored=false;
         armed=true;
+        crossingAt=Util.getMillis();
+        connection=new java.lang.ref.WeakReference<>(mc.getConnection());
         switched=ready=0;
         LogUtils.getLogger().info("SEATVIEW armed {} from {}",seat,source);
     }
@@ -100,7 +107,8 @@ public final class SeatView {
                 LogUtils.getLogger().warn("SEATVIEW timed out, returning control to live view");
             }
             // The first ready frame still covers the pose correction. Fade as soon as it is drawn.
-            float t=ready==0?0:Math.clamp((now-ready)/200f,0f,1f);
+            float motion=Math.max(Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot()-yaw)),Math.abs(mc.player.getXRot()-pitch));
+            float t=ready==0?0:Math.max(Math.clamp((now-ready)/520f,0f,1f),Math.clamp(motion/6f,0f,1f));
             if(t<1){
                 display(mc,1-t*t*(3-2*t));
                 return;

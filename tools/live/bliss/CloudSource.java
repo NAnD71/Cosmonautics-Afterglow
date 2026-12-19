@@ -17,6 +17,24 @@ abstract class CloudSource {
     @Inject(method="readFile",at=@At("RETURN"),cancellable=true)
     private static void afterglow$volume(Path path,CallbackInfoReturnable<String> ci){
         if(!BlissBridge.ENABLED)return;
+        if(BlissBridge.supported(BlissBridge.UNSTABLE) && path.endsWith("dimensions/final.fsh")
+                && path.toUri().toString().contains("/"+BlissBridge.UNSTABLE+"!")){
+            String src=ci.getReturnValue();
+            if(src!=null && src.contains("gl_FragColor.rgb = COLOR;") && src.contains("uniform sampler2D depthtex0;")){
+                ci.setReturnValue(src.replace("uniform sampler2D depthtex0;", "uniform float afterglowAscent;\nuniform sampler2D depthtex0;")
+                    .replace("gl_FragColor.rgb = COLOR;", """
+                    // Grade only nearby geometry. Keep the sky, planet and HUD out of the correction.
+                    if(afterglowAscent > 0.0) {
+                        float agDepth=texture(depthtex0,texcoord*RENDER_SCALE).r;
+                        float agNear=1.0-smoothstep(0.9975,0.99965,agDepth);
+                        COLOR *= mix(vec3(1.),vec3(.72,.64,.57),agNear*afterglowAscent);
+                    }
+                    gl_FragColor.rgb = COLOR;
+                    """));
+                LogUtils.getLogger().info("AFSKY Bliss vehicle exposure ramp installed");
+            }
+            return;
+        }
         if(BlissBridge.supported(BlissBridge.UNSTABLE) && path.endsWith("lib/volumetricClouds.glsl")
                 && path.toUri().toString().contains("/"+BlissBridge.UNSTABLE+"!")){
             String src=ci.getReturnValue();

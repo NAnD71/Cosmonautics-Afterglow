@@ -309,19 +309,43 @@ vec4 cloudSea(vec3 d){
 }
 // Atmospheric perspective in the strip between VSS coverage and orbital relief.
 // Reconstruct the footprint at sea level rather than stretching the last LOD row.
-bool terrainHit(){
-    vec2 uv=gl_FragCoord.xy/vec2(textureSize(Sampler1,0));
-    float z=texture(Sampler3,uv).r;
-    return z>0. && z<1.;
+float lodSample(vec2 uv){
+    float z=texture(Sampler3,clamp(uv,vec2(.001),vec2(.999))).r;
+    return z>0. && z<1. ? 1. : 0.;
+}
+// Fade toward the map inside the active Voxy footprint, even while VSS is
+// still delivering tiles. Never reveal empty sky on the unpopulated side.
+float lodCoverage(){
+    vec2 screen=vec2(textureSize(Sampler1,0));
+    vec2 uv=gl_FragCoord.xy/screen;
+    if(lodSample(uv)==0.)return 0.;
+    vec2 r=vec2(screen.y*.034)/screen;
+    float count=0.;
+    for(int i=0;i<8;i++){
+        float a=6.2831853*(float(i)/8.);
+        vec2 v=vec2(cos(a),sin(a))*r;
+        count+=lodSample(uv+v)+lodSample(uv+v*.32);
+    }
+    return smoothstep(.42,.98,count/16.);
 }
 vec4 horizon(vec3 d){
     float down=-d.y;
+    // Retain daylight scattering as Bliss leaves its atmosphere. Mode 6
+    // is depth masked, and its alpha falls as the orbital layer takes over.
+    float airIn=smoothstep(950.,2150.,Horizon.x);
+    float twilight=smoothstep(-.20,.28,Sun.x);
+    float rim=exp(-max(0.,d.y)*4.);
+    float density=airIn*(1.-smoothstep(2100.,8700.,Horizon.x))*twilight;
+    vec3 scatter=mix(vec3(.055,.17,.365),vec3(.355,.545,.765),rim);
+    if(down<=0.)return vec4(scatter,Alpha*density);
     float height=max(1.,Horizon.x-64.);
     float reach=Horizon.y;
     float t=height/max(.025,down);
     float dist=t*length(d.xz);
-    float farEdge=smoothstep(.48,1.02,dist/reach);
-    float climb=smoothstep(180.,reach*1.65,height);
+    float farEdge=smoothstep(.52,.99,dist/reach);
+    // Reduce the local map only where Bliss has produced actual terrain.
+    // Use logarithmic height so a fast terminal approach does not pop in one frame.
+    float climb=smoothstep(log2(240.),log2(max(1800.,reach*3.)),log2(height));
     float strength=smoothstep(95.,310.,Horizon.x)*smoothstep(.004,.105,down);
     float haze=exp(-t/5000.)*smoothstep(.0,.32,down);
     vec2 p=(Origin.xz+d.xz*t)/2600.;
@@ -345,8 +369,12 @@ vec4 horizon(vec3 d){
     vec3 air=mix(vec3(.32,.455,.635),vec3(.21,.40,.63),climb);
     vec3 col=mix(air,relief,haze*mix(.53,.98,smoothstep(145.,540.,height)));
     col*=mix(vec3(.09,.13,.24),vec3(1.),smoothstep(-.24,.35,Sun.x));
-    float cover=terrainHit()?mix(farEdge*.86,1.,climb):1.;
-    return vec4(col,cover*strength*Alpha);
+    float cover=1.-(1.-farEdge)*(1.-climb)*lodCoverage();
+    // Keep unfilled LOD tiles under a distant atmospheric layer.
+    col=mix(col,air,(1.-climb)*.48*farEdge);
+    float overlay=cover*strength;
+    float band=density*(1.-smoothstep(.0,.115,down))*(1.-overlay);
+    return vec4((col*overlay+scatter*band)/max(.0001,overlay+band),Alpha*(overlay+band));
 }
 void celestial() {
     if(Mode==2){
@@ -386,18 +414,34 @@ void celestial() {
         vec3 p=o+d*hit;
         vec3 n=normalize(p);
         vec3 face = step(max(max(abs(p.x),abs(p.y)),abs(p.z))-.00003,abs(p))*sign(p);
-        vec3 normal= Box==0 ? n : normalize(mix(n,face,.82));
+        vec3 normal= Box==0 ? n : normalize(mix(n, p*p*p, .28));
         vec2 uv=longitude(n);
         vec3 albedo=texture(Sampler0,uv).rgb;
+        if(Mode==8){
+            // Only for the atlas while the server-generated lunar map is absent.
+            float hills=strata(n*5.,rayPixel*hit*5.);
+            float maria=smoothstep(-.16,.06,hills);
+            float rough=strata(n*67.,rayPixel*hit*67.);
+            float dust=.41+.26*maria+.29*hills+.40*rough;
+            for(int i=0;i<3;i++){
+                float f=5.*exp2(float(i)*1.7);
+                vec3 cell=floor(n*f+.5);
+                vec3 c=normalize(cell);
+                float r=.1+.32*(terrainNoise(cell)+.5);
+                float edge=(length(n-c)*f-r)/max(r,.08);
+                dust+=.16*exp(-edge*edge*36.)-.10*(1.-smoothstep(-.65,0.,edge));
+            }
+            albedo=vec3(.96,.98,1.)*clamp(dust,.12,.90);
+        }
         float mu=dot(normal,L);
-        float daylight=smoothstep(-.18,.16,mu);
+        float daylight=smoothstep(-.30,.28,mu);
         float limb=pow(clamp(1.+dot(d,normal),0.,1.),2.3);
         float shadow=0.;
         if(Belt.y>0. && abs(dot(L,axis))>.0001){
             float t=-dot(p,axis)/dot(L,axis);
             if(t>0.) shadow=density(length(p+t*L));
         }
-        float lit=(.16*daylight+.82*sqrt(max(mu,0.)))*(1.-.75*shadow);
+        float lit=(.16*daylight+.82*sqrt(max(0.,mu*.5+.5*sqrt(mu*mu+.012)*daylight)))*(1.-.75*shadow);
         color=albedo*(lit+.063)+vec3(.008,.012,.034);
         color+=Halo*limb*(.17+.58*smoothstep(-.42,.58,mu));
         color+=vec3(1.,.37,.11)*.10*exp(-abs(mu)*9.)*(.42+limb);

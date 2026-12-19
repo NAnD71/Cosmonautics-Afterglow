@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "dev.afterglow.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ApproachMixin", "TemplateMixin", "WarperMixin", "LandingMixin", "SeatMixin"],
-  "client": ["VaultSkyMixin", "PlanetMixin", "CrossingMixin", "IrisMixin"],
+  "mixins": ["ApproachMixin", "TemplateMixin", "WarperMixin", "LandingMixin", "RegionMixin", "VssSendWindowMixin", "VssOrbitProfileMixin", "SeatMixin"],
+  "client": ["VaultSkyMixin", "PlanetMixin", "CrossingMixin", "IrisMixin", "VssSnapshotMixin", "VssLocalCacheMixin"],
   "injectors": {"defaultRequire": 0}
 }

@@ -11,7 +11,10 @@ import net.neoforged.fml.ModList;
  * The texture belongs to Voxy and can be reallocated on every viewport change. */
 public final class VoxyDepth {
     private static Field framebuffer, textureId;
-    private static Method depth, distance;
+    private static Method depth, distance, predictionActive, predictionChunks;
+    private static Field settings;
+    private static int predicted;
+    private static boolean checked;
     private static int texture, range;
     private static Level owner;
     private static boolean failed, announced;
@@ -48,6 +51,24 @@ public final class VoxyDepth {
             texture=textureId.getInt(attachment);
             owner=level;
             range=distance==null?0:(int)distance.invoke(null);
+            if(distance!=null && !checked){
+                checked=true;
+                try {
+                    var config=Class.forName("dev.xantha.vss.config.VSSClientConfig");
+                    settings=config.getField("CONFIG");
+                    predictionChunks=config.getMethod("getPredictionDistanceChunks");
+                    predictionActive=distance.getDeclaringClass().getMethod("isPredictionActive");
+                } catch(ReflectiveOperationException | LinkageError ignored){predictionActive=null;}
+            }
+            int next=0;
+            if(predictionActive!=null)try{
+                if(Boolean.TRUE.equals(predictionActive.invoke(null)))
+                    next=(int)predictionChunks.invoke(settings.get(null));
+            }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){predictionActive=null;}
+            if(next!=predicted){
+                predicted=next;
+                LogUtils.getLogger().info("AFSKY prediction radius={} chunks, authoritative={} chunks",predicted,range);
+            }
             if(!announced && texture>0 && range>0) {
                 LogUtils.getLogger().info("AFSKY Voxy depth={} VSS={} chunks",texture,range);
                 announced=true;
@@ -59,5 +80,5 @@ public final class VoxyDepth {
         }
     }
     static int texture(Level world) { return owner==world?texture:0; }
-    static float radius() { return 16f*Math.clamp(range>0?range:40,12,256); }
+    static float radius() { return 16f*Math.clamp(Math.max(predicted,range>0?range:40),12,2048); }
 }

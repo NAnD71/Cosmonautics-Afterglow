@@ -76,6 +76,11 @@ public final class Vault {
     private static final Skin EARTH=new Skin(ResourceLocation.parse("afterglow:textures/planet/verdigris.png"),
             new Vector3f(.18f,.73f,1),new Vector4f(0,0,0,0),new Vector3f(1),0);
     // Stars are luminous and do not require a planet atlas or a separate light source.
+    private static final Skin LUNAR_SKETCH=new Skin(SKY,new Vector3f(.07f,.08f,.1f),new Vector4f(),new Vector3f(1),0);
+    static boolean sketch(CubePlanet body){
+        return "rocketnautics:moon".equals(body.linkedDimension()==null?"":body.linkedDimension().key().location().toString()) &&
+            dev.afterglowbliss.mixin.AtlasTextures.afterglow$getTextures().get(body.id())==null;
+    }
     private static final Skin STAR=new Skin(SKY,new Vector3f(),new Vector4f(),new Vector3f(1),0);
     private static boolean valid,reported,failed;
     @SubscribeEvent
@@ -160,8 +165,8 @@ public final class Vault {
                     // Follow negotiated VSS coverage; by the time the LOD projection becomes
                     // sub-pixel the same Earth shader as in deep space owns the full ground.
                     float reach=VoxyDepth.radius();
-                    float start=Math.clamp(reach*.85f,420f,3000f);
-                    float u=Math.clamp((altitude-start)/(Math.max(3400f,start*3.1f)-start),0f,1f);
+                    float start=Math.clamp(reach*1.35f,780f,3200f);
+                    float u=Math.clamp((altitude-start)/(Math.max(4500f,start*3.1f)-start),0f,1f);
                     visibility=u*u*(3-2*u);
                 }
                 var home=universe.getPlanetByDimension(world.dimension());
@@ -280,8 +285,8 @@ public final class Vault {
             skin=new Skin(fixed.texture(),new Vector3f(),new Vector4f(),new Vector3f(1),0);
         if(skin==null){
             var data=dev.afterglowbliss.mixin.AtlasTextures.afterglow$getTextures().get(body.id());
-            if(data==null)return false;
-            skin=new Skin(data.right().getId(),new Vector3f(),new Vector4f(),new Vector3f(1),0);
+            if(data==null && !sketch(body))return false;
+            skin=data==null?LUNAR_SKETCH:new Skin(data.right().getId(),new Vector3f(),new Vector4f(),new Vector3f(1),0);
         }
         var date=DeepSpaceHandler.getPredictedUniverseDate(0);
         if(date==null)date=DeepSpaceHelper.EPOCH.shiftedBy(mc.level.getDayTime()*.05);
@@ -358,14 +363,14 @@ public final class Vault {
         program.safeGetUniform("Origin").set(vec(r.applyInverseTo(d.eye).scalarMultiply(1/body.radius())));
         program.safeGetUniform("Sun").set(vec(r.applyInverseTo(light.normalize())));
         program.safeGetUniform("Spin").set((float)q.x,(float)q.y,(float)q.z,(float)q.w);
-        program.safeGetUniform("Box").set(DeepSpaceHelper.isSphereShape()?0:1);
+        program.safeGetUniform("Box").set(preview || DeepSpaceHelper.isSphereShape()?0:1);
         program.safeGetUniform("Belt").set(d.skin.ring);
         program.safeGetUniform("BeltColor").set(d.skin.color);
         program.safeGetUniform("Halo").set(d.skin.halo);
         program.safeGetUniform("Relief").set(d.skin.relief);
         program.safeGetUniform("Surface").set(1f);
         RenderSystem.setShaderTexture(4,SURFACES[d.skin.relief]);
-        draw(d.skin==EARTH?3:1,d.skin.texture,preview);
+        draw(d.skin==EARTH?3:d.skin==LUNAR_SKETCH?8:1,d.skin.texture,preview);
     }
     private static Vector3f rgb(int color) {
         return new Vector3f(color>>16,(color>>8)&255,color&255).div(255f);

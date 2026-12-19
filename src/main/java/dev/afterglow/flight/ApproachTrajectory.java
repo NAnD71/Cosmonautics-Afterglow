@@ -18,9 +18,13 @@ final class ApproachTrajectory {
     }
 
     static int predict(DeepSpacePosition orbit, CubePlanet planet, boolean sphere) {
+        return predict(orbit, planet, sphere, 60);
+    }
+
+    static int predict(DeepSpacePosition orbit, CubePlanet planet, boolean sphere, int horizon) {
         long start = orbit.getLocalUniverseTicks();
         int scale = orbit.getTimescale();
-        return ApproachWindow.lastOutsideTick(scale, planet.linkedDimension().transitionHeight(), i -> {
+        return ApproachWindow.lastOutsideTick(scale, planet.linkedDimension().transitionHeight(), horizon, i -> {
             var date = DeepSpaceHelper.getDateByTicks(start + (long) i * scale);
             var p = planet.getRotationAtTime(date).applyInverseTo(orbit.getPosition(date));
             return ApproachWindow.altitude(p.getX(), p.getY(), p.getZ(), planet.radius(), sphere);

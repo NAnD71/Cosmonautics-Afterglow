@@ -21,6 +21,7 @@
             <div class="axis"><span class="unit">X</span><span id="x">0</span></div>
             <div class="axis second"><span class="unit">Z</span><span id="z">0</span></div>
         </div>
+        <div id="telemetry"></div>
     </div>
     <div id="lock" class="lock off">
         <div class="destination">
@@ -34,7 +35,7 @@
 <style>
     html,body { margin:0; width:100%; height:100%; pointer-events:none; }
     body { font-family:default; color:#fafbf8; font-size:8px; }
-    .flight { position:fixed; top:11px; left:11px; width:192px; pointer-events:none; }
+    .flight { position:fixed; top:14%; right:2%; width:192px; max-width:64%; pointer-events:none; }
     .rail,.head,.phase,.coords,.axis,.destination { display:flex; flex-direction:row; align-items:center; }
     .rail { gap:2px; height:10px; }
     .tab,.caption { font-size:6px; font-weight:bold; letter-spacing:1px; padding:1px 4px; }
@@ -53,6 +54,7 @@
     .second { border-left:1px solid #55585a; }
     .unit { color:#bfc4c9; border:1px solid #74787a; font-size:7px; padding:0px 2px; }
     #x,#z { width:69px; font-size:11px; font-weight:bold; white-space:nowrap; }
+    #telemetry { font-size:8px; color:#e7eaed; padding:3px 5px; border-top:1px solid #505456; white-space:pre-wrap; }
     .lock { margin-top:2px; border-left:2px solid #f5ed36; }
     .destination { padding:4px 6px 3px 5px; justify-content:space-between; gap:3px; flex-wrap:wrap; }
     #bearing { color:#f5ed36; font-weight:bold; font-size:8px; white-space:nowrap; }
